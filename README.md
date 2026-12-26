@@ -7,7 +7,7 @@ teaching. A project of the University of Vienna.
 
 Repository: <https://github.com/eschubi/interferosim>
 
-**Status:** 1.0.8 — sky models (`interferosim.sky`, notebook
+**Status:** 1.0.9 — sky models (`interferosim.sky`, notebook
 `01_sky_models.ipynb` with a selector for all example skies),
 instrument (`interferosim.instrument`: horn, parabolic dish and Yagi,
 Ettus USRP B210 receiver, sites, stations and arrays; notebook
@@ -90,6 +90,9 @@ uv sync                  # creates .venv with the exact versions of uv.lock
                          #  ipywidgets, ipykernel, pytest, nbval,
                          #  pytest-cov, hypothesis)
 uv sync --group docs     # additionally Sphinx and its extensions
+uv run ruff format       # format the code (Ruff, since 1.0.7)
+uv run ruff check        # lint
+uv run ty check src      # type checks (ty, since 1.0.8)
 uv run pytest            # tests and doctests of the docstrings
 uv run pytest --cov      # with line coverage (fails below 75 %)
 uv run pytest --nbval-lax --current-env notebooks   # run all notebooks (about 2 min)
@@ -110,6 +113,35 @@ After changing a dependency in `pyproject.toml` run `uv lock` and commit
 `uv.lock` together with `pyproject.toml`. The environment `.venv/` itself is
 never committed (see `.gitignore`). The scripts `setup_venv.bat` /
 `setup_venv.sh` (below) remain as a pip-based alternative without uv.
+
+### Pre-PR checks
+
+Every change goes through a pull request to `main`; nothing is committed to
+`main` directly. Before opening or updating a pull request, run the pre-PR
+checks from the root of the repository:
+
+```
+./scripts/pre_pr_check.sh          # Linux, macOS, Git Bash
+.\scripts\pre_pr_check.ps1         # Windows PowerShell
+```
+
+The script 1. formats the code (`ruff format`), 2. runs the linter and
+applies automatic fixes (`ruff check --fix`), 3. type-checks the package
+(`ty check src`), 4. runs the test suite with doctests and line coverage
+(`pytest --cov`), 5. runs all notebooks (nbval) and 6. builds the Sphinx
+documentation with warnings treated as errors. Review and commit any
+changes the script makes; the pull request should only be opened when all
+steps pass.
+
+GitHub Actions runs the same checks on every pull request to `main`
+(`.github/workflows/ci.yml`): the job **Code quality** checks formatting,
+linting, types, the notebooks and the documentation build without editing
+the code, and the **Tests** jobs run the test suite on Python 3.11, 3.12
+and 3.13 under Linux, macOS and Windows. `main` is protected: a pull request
+can only be merged when these checks have passed. Every merge into `main`
+publishes the documentation on GitHub Pages
+(`.github/workflows/docs.yml`):
+<https://schuberte60.github.io/interferosim/>.
 
 ## Quick start
 
@@ -340,7 +372,15 @@ stricter rules). Exit code: 0 passed, 1 failed, 2 no or unreadable log.
 ## Documentation (Sphinx)
 
 User guide (the interferometer in brief, installation, sky models,
-instrument, notebooks) and API reference from the docstrings:
+instrument, notebooks) and API reference from the docstrings, published
+online at <https://schuberte60.github.io/interferosim/> (built by GitHub
+Actions on every merge into `main`). Local build:
+
+```
+uv run --group docs sphinx-build -b html docs/sphinx docs/sphinx/_build/html
+```
+
+or without uv:
 
 ```
 .venv\Scripts\python -m pip install -e ".[docs]"

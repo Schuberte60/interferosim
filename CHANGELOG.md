@@ -6,6 +6,18 @@ strictly higher than the previous one.
 
 ## [Unreleased]
 
+### Added
+- Pre-PR routine and continuous integration (version 1.0.9):
+  `scripts/pre_pr_check.sh` and `scripts/pre_pr_check.ps1` (format, lint
+  with fixes, type check, tests with doctests and coverage, notebooks,
+  documentation build). GitHub Actions: `.github/workflows/ci.yml` runs on
+  every pull request to `main` -- job "Code quality" (ruff format --check,
+  ruff check, ty, nbval, Sphinx with -W) and "Tests" on Python 3.11/3.12/
+  3.13 x Linux/macOS/Windows; `.github/workflows/docs.yml` publishes the
+  Sphinx documentation on GitHub Pages after every merge into `main`.
+  `.python-version` (3.13) as the default development Python. README
+  section "Pre-PR checks", Sphinx `installation.rst` 1.0.9.
+
 ### Changed
 - Type hints (version 1.0.8): all 306 functions and methods of
   `src/interferosim` have annotated parameters and return values (before:
@@ -30,6 +42,8 @@ strictly higher than the previous one.
   `ValueError` if they are not set (used by the simulators).
 
 ### Fixed
+- `interferosim.io` docstring: module list as a definition list (Sphinx
+  reported a docutils error).
 - Clearer errors (1.0.8): `gha_deg` without `unix_time_s` and `lha_deg`,
   and `reference_image` with `antenna` but without `freq_hz` now raise a
   `ValueError` with a message instead of a `TypeError` deep inside.
