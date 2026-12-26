@@ -14,7 +14,7 @@ Version 0.7.0 (2026-10-31): first implementation.
 
 from __future__ import annotations
 
-from typing import Iterable, List, Optional, Sequence, Tuple
+from collections.abc import Iterable
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -22,38 +22,73 @@ import numpy as np
 from ..imaging import Image
 from ..sky import SkyModel
 
-__all__ = ["plot_image", "sky_marks", "plot_clean_history"]
+__all__ = ["plot_clean_history", "plot_image", "sky_marks"]
 
 
-def sky_marks(sky: SkyModel, center_deg: Tuple[float, float] = (0.0, 0.0),
-              min_flux_jy: float = 0.0) -> List[Tuple[float, float, str]]:
+def sky_marks(
+    sky: SkyModel,
+    center_deg: tuple[float, float] = (0.0, 0.0),
+    min_flux_jy: float = 0.0,
+) -> list[tuple[float, float, str]]:
     """(l, m, name) in arcsec of all components above ``min_flux_jy``."""
-    return [((c.dx_deg - center_deg[0]) * 3600.0, (c.dy_deg - center_deg[1]) * 3600.0, c.name)
-            for c in sky if c.flux_jy >= min_flux_jy]
+    return [
+        (
+            (c.dx_deg - center_deg[0]) * 3600.0,
+            (c.dy_deg - center_deg[1]) * 3600.0,
+            c.name,
+        )
+        for c in sky
+        if c.flux_jy >= min_flux_jy
+    ]
 
 
-def plot_image(img: Image, *, ax: Optional[plt.Axes] = None, zoom_arcsec: Optional[float] = None,
-               marks: Optional[Iterable[Tuple[float, float, str]]] = None, cmap: str = "inferno",
-               vmin: Optional[float] = None, vmax: Optional[float] = None, colorbar: bool = True,
-               title: Optional[str] = None, labels: bool = False):
+def plot_image(
+    img: Image,
+    *,
+    ax: plt.Axes | None = None,
+    zoom_arcsec: float | None = None,
+    marks: Iterable[tuple[float, float, str]] | None = None,
+    cmap: str = "inferno",
+    vmin: float | None = None,
+    vmax: float | None = None,
+    colorbar: bool = True,
+    title: str | None = None,
+    labels: bool = False,
+):
     """Show ``img``; ``zoom_arcsec`` is the half width of the shown region.
     Returns (fig, ax)."""
     if ax is None:
         fig, ax = plt.subplots(figsize=(6.2, 5.2))
     else:
         fig = ax.figure
-    im = ax.imshow(img.data, origin="lower", extent=img.extent_arcsec(), cmap=cmap,
-                   vmin=vmin, vmax=vmax, interpolation="nearest")
+    im = ax.imshow(
+        img.data,
+        origin="lower",
+        extent=img.extent_arcsec(),
+        cmap=cmap,
+        vmin=vmin,
+        vmax=vmax,
+        interpolation="nearest",
+    )
     if zoom_arcsec:
-        ax.set_xlim(zoom_arcsec, -zoom_arcsec); ax.set_ylim(-zoom_arcsec, zoom_arcsec)
+        ax.set_xlim(zoom_arcsec, -zoom_arcsec)
+        ax.set_ylim(-zoom_arcsec, zoom_arcsec)
     else:
         e = img.extent_arcsec()
-        ax.set_xlim(e[1], e[0])                                   # east to the left
-    for l, m, name in (marks or []):
+        ax.set_xlim(e[1], e[0])  # east to the left
+    for l, m, name in marks or []:
         ax.plot(l, m, "o", ms=11, mfc="none", mec="cyan", mew=1.2)
         if labels:
-            ax.annotate(name, (l, m), xytext=(7, 7), textcoords="offset points", color="cyan", fontsize=8)
-    ax.set_xlabel(r"$\Delta\alpha$ (east)  [arcsec]"); ax.set_ylabel(r"$\Delta\delta$ (north)  [arcsec]")
+            ax.annotate(
+                name,
+                (l, m),
+                xytext=(7, 7),
+                textcoords="offset points",
+                color="cyan",
+                fontsize=8,
+            )
+    ax.set_xlabel(r"$\Delta\alpha$ (east)  [arcsec]")
+    ax.set_ylabel(r"$\Delta\delta$ (north)  [arcsec]")
     if colorbar:
         cb = fig.colorbar(im, ax=ax, shrink=0.85, pad=0.02)
         cb.set_label(img.unit or "relative")
@@ -61,8 +96,13 @@ def plot_image(img: Image, *, ax: Optional[plt.Axes] = None, zoom_arcsec: Option
     return fig, ax
 
 
-def plot_clean_history(result, *, ax: Optional[plt.Axes] = None, label: Optional[str] = None,
-                       title: Optional[str] = None):
+def plot_clean_history(
+    result,
+    *,
+    ax: plt.Axes | None = None,
+    label: str | None = None,
+    title: str | None = None,
+):
     """Residual peak (left axis, log) and cumulative CLEAN flux (right axis)
     against the iteration of a :class:`~interferosim.deconvolution.DeconvResult`.
     Returns (fig, ax, ax_right)."""
@@ -76,7 +116,8 @@ def plot_clean_history(result, *, ax: Optional[plt.Axes] = None, label: Optional
     thr = result.meta.get("threshold_jy", 0.0)
     if thr:
         ax.axhline(thr, color="C0", ls=":", lw=1.0)
-    ax.set_xlabel("iteration"); ax.set_ylabel("residual peak  [Jy/beam]", color="C0")
+    ax.set_xlabel("iteration")
+    ax.set_ylabel("residual peak  [Jy/beam]", color="C0")
     ax.grid(alpha=0.3, which="both")
     ax2 = ax.twinx()
     ax2.plot(it, h["flux"], color="C3")

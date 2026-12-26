@@ -32,15 +32,22 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from ..visdata import VisData
 
-__all__ = ["Image", "Gridder", "Weighting", "NaturalWeighting", "UniformWeighting",
-           "WienerWeighting", "Imager"]
+__all__ = [
+    "Gridder",
+    "Image",
+    "Imager",
+    "NaturalWeighting",
+    "UniformWeighting",
+    "Weighting",
+    "WienerWeighting",
+]
 
 ARCSEC = math.pi / (180.0 * 3600.0)
 
@@ -53,9 +60,12 @@ class Image:
     data: np.ndarray
     pix_arcsec: float
     unit: str = "Jy/beam"
-    center_deg: Tuple[float, float] = (0.0, 0.0)     # offset of the image centre from the field centre
+    center_deg: tuple[float, float] = (
+        0.0,
+        0.0,
+    )  # offset of the image centre from the field centre
     name: str = ""
-    meta: Dict[str, object] = field(default_factory=dict)
+    meta: dict[str, object] = field(default_factory=dict)
 
     @property
     def npix(self) -> int:
@@ -65,7 +75,7 @@ class Image:
         """Pixel centres along l and m relative to the image centre [arcsec]."""
         return (np.arange(self.npix) - self.npix // 2) * self.pix_arcsec
 
-    def extent_arcsec(self) -> Tuple[float, float, float, float]:
+    def extent_arcsec(self) -> tuple[float, float, float, float]:
         a = self.axis_arcsec()
         h = 0.5 * self.pix_arcsec
         return (a[0] - h, a[-1] + h, a[0] - h, a[-1] + h)
@@ -73,16 +83,24 @@ class Image:
     def value_at(self, l_arcsec: float, m_arcsec: float) -> float:
         """Pixel value nearest to the offset (l, m) from the image centre."""
         a = self.axis_arcsec()
-        return float(self.data[int(np.argmin(np.abs(a - m_arcsec))), int(np.argmin(np.abs(a - l_arcsec)))])
+        return float(
+            self.data[
+                int(np.argmin(np.abs(a - m_arcsec))),
+                int(np.argmin(np.abs(a - l_arcsec))),
+            ]
+        )
 
-    def peak(self) -> Tuple[float, float, float]:
+    def peak(self) -> tuple[float, float, float]:
         """(value, l, m) of the maximum."""
         j, i = np.unravel_index(int(np.argmax(self.data)), self.data.shape)
         a = self.axis_arcsec()
         return float(self.data[j, i]), float(a[i]), float(a[j])
 
-    def rms(self, exclude_radius_arcsec: float = 0.0,
-            around: Optional[Tuple[float, float]] = None) -> float:
+    def rms(
+        self,
+        exclude_radius_arcsec: float = 0.0,
+        around: tuple[float, float] | None = None,
+    ) -> float:
         """rms of the map outside a circle (e.g. around the source)."""
         a = self.axis_arcsec()
         L, M = np.meshgrid(a, a)
@@ -90,17 +108,24 @@ class Image:
         mask = np.hypot(L - l0, M - m0) > exclude_radius_arcsec
         return float(np.sqrt(np.mean(self.data[mask] ** 2)))
 
-    def beam_fwhm_arcsec(self) -> Tuple[float, float]:
+    def beam_fwhm_arcsec(self) -> tuple[float, float]:
         """FWHM of the main lobe along l and m (for a beam image: half-power
         crossings through the centre)."""
         c = self.npix // 2
         a = self.axis_arcsec()
         out = []
         for prof in (self.data[c, c:], self.data[c:, c]):
-            k = int(np.argmax(prof < 0.5 * prof[0])) if np.any(prof < 0.5 * prof[0]) else len(prof) - 1
+            k = (
+                int(np.argmax(prof < 0.5 * prof[0]))
+                if np.any(prof < 0.5 * prof[0])
+                else len(prof) - 1
+            )
             if k == 0:
-                out.append(float("nan")); continue
-            x = np.interp(0.5 * prof[0], [prof[k], prof[k - 1]], [a[c + k], a[c + k - 1]])
+                out.append(float("nan"))
+                continue
+            x = np.interp(
+                0.5 * prof[0], [prof[k], prof[k - 1]], [a[c + k], a[c + k - 1]]
+            )
             out.append(2.0 * float(x))
         return out[0], out[1]
 
@@ -167,8 +192,12 @@ class Gridder:
         """uv cell in wavelengths."""
         return 1.0 / (self.npix * self.cell_arcsec * ARCSEC)
 
-    def grid(self, vd: VisData, center_deg: Tuple[float, float] = (0.0, 0.0),
-             average_channels: bool = False) -> Tuple[np.ndarray, np.ndarray, int]:
+    def grid(
+        self,
+        vd: VisData,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+        average_channels: bool = False,
+    ) -> tuple[np.ndarray, np.ndarray, int]:
         """Return (V, W, n_dropped): sum of w V and sum of w per cell (with the
         Hermitian conjugates), and the number of visibilities outside the grid.
         ``center_deg`` shifts the phase centre to the offset (l0, m0) of the
@@ -210,38 +239,84 @@ class Imager:
         img = np.fft.fftshift(np.real(np.fft.ifft2(V * f)))
         beam = np.fft.fftshift(np.real(np.fft.ifft2(W * f)))
         p = float(beam.max()) or 1.0
-        meta = {"weighting": self.weighting.name, "n_cells": int(np.count_nonzero(W)),
-                "dropped": dropped, "du_lambda": self.gridder.du}
+        meta = {
+            "weighting": self.weighting.name,
+            "n_cells": int(np.count_nonzero(W)),
+            "dropped": dropped,
+            "du_lambda": self.gridder.du,
+        }
         return img / p, beam / p, meta
 
-    def dirty_image(self, vd: VisData, center_deg: Tuple[float, float] = (0.0, 0.0),
-                    average_channels: bool = False) -> Image:
+    def dirty_image(
+        self,
+        vd: VisData,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+        average_channels: bool = False,
+    ) -> Image:
         img, _, meta = self._images(vd, center_deg, average_channels)
-        return Image(img, self.gridder.cell_arcsec, "Jy/beam", tuple(center_deg),
-                     name=f"dirty image ({self.weighting.name})", meta=meta)
+        return Image(
+            img,
+            self.gridder.cell_arcsec,
+            "Jy/beam",
+            tuple(center_deg),
+            name=f"dirty image ({self.weighting.name})",
+            meta=meta,
+        )
 
-    def dirty_beam(self, vd: VisData, center_deg: Tuple[float, float] = (0.0, 0.0),
-                   average_channels: bool = False) -> Image:
+    def dirty_beam(
+        self,
+        vd: VisData,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+        average_channels: bool = False,
+    ) -> Image:
         _, beam, meta = self._images(vd, center_deg, average_channels)
-        return Image(beam, self.gridder.cell_arcsec, "", tuple(center_deg),
-                     name=f"dirty beam ({self.weighting.name})", meta=meta)
+        return Image(
+            beam,
+            self.gridder.cell_arcsec,
+            "",
+            tuple(center_deg),
+            name=f"dirty beam ({self.weighting.name})",
+            meta=meta,
+        )
 
-    def both(self, vd: VisData, center_deg: Tuple[float, float] = (0.0, 0.0),
-             average_channels: bool = False) -> Tuple[Image, Image]:
+    def both(
+        self,
+        vd: VisData,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+        average_channels: bool = False,
+    ) -> tuple[Image, Image]:
         """(dirty image, dirty beam) in one gridding pass."""
         img, beam, meta = self._images(vd, center_deg, average_channels)
-        return (Image(img, self.gridder.cell_arcsec, "Jy/beam", tuple(center_deg),
-                      name=f"dirty image ({self.weighting.name})", meta=meta),
-                Image(beam, self.gridder.cell_arcsec, "", tuple(center_deg),
-                      name=f"dirty beam ({self.weighting.name})", meta=meta))
+        return (
+            Image(
+                img,
+                self.gridder.cell_arcsec,
+                "Jy/beam",
+                tuple(center_deg),
+                name=f"dirty image ({self.weighting.name})",
+                meta=meta,
+            ),
+            Image(
+                beam,
+                self.gridder.cell_arcsec,
+                "",
+                tuple(center_deg),
+                name=f"dirty beam ({self.weighting.name})",
+                meta=meta,
+            ),
+        )
 
-    def channel_images(self, vd: VisData, channels: Optional[Sequence[int]] = None,
-                       center_deg: Tuple[float, float] = (0.0, 0.0)) -> List[Image]:
+    def channel_images(
+        self,
+        vd: VisData,
+        channels: Sequence[int] | None = None,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+    ) -> list[Image]:
         """One dirty image per channel (all channels by default): the image
         cube of a spectral-line observation. ``meta["freq_hz"]`` holds the
         channel frequency."""
         out = []
-        for k in (range(vd.n_chan) if channels is None else channels):
+        for k in range(vd.n_chan) if channels is None else channels:
             img = self.dirty_image(vd.channel(int(k)), center_deg)
             img.meta = dict(img.meta, channel=int(k), freq_hz=float(vd.freq_hz[int(k)]))
             img.name = f"channel {int(k)}"

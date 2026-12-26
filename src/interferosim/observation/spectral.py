@@ -30,7 +30,6 @@ Version 0.9.0 (2026-11-01): first implementation.
 from __future__ import annotations
 
 import math
-from typing import Optional
 
 import numpy as np
 
@@ -49,10 +48,19 @@ C_KMS = C_LIGHT / 1000.0
 class SpectralVisibilitySimulator:
     """Analytic multichannel visibilities of a sky model with spectra."""
 
-    def __init__(self, receiver: Optional[Receiver] = None, *, n_chan: int = 64,
-                 bandwidth_hz: Optional[float] = None, center_freq_hz: Optional[float] = None,
-                 rest_hz: Optional[float] = None, v_center_kms: float = 0.0,
-                 doppler: bool = True, add_noise: bool = True, seed: int = 1):
+    def __init__(
+        self,
+        receiver: Receiver | None = None,
+        *,
+        n_chan: int = 64,
+        bandwidth_hz: float | None = None,
+        center_freq_hz: float | None = None,
+        rest_hz: float | None = None,
+        v_center_kms: float = 0.0,
+        doppler: bool = True,
+        add_noise: bool = True,
+        seed: int = 1,
+    ):
         if n_chan < 1:
             raise ValueError("n_chan must be >= 1")
         self.receiver = receiver
@@ -75,16 +83,32 @@ class SpectralVisibilitySimulator:
         if not self.doppler:
             return float(rest * (1.0 - self.v_center_kms / C_KMS))
         ref = obs.array.reference
-        return float(topocentric_frequency_hz(rest, self.v_center_kms, sky.center.ra_deg,
-                                              sky.center.dec_deg, obs.transit_mjd(),
-                                              ref.lat_deg, ref.lon_deg, ref.height_m))
+        return float(
+            topocentric_frequency_hz(
+                rest,
+                self.v_center_kms,
+                sky.center.ra_deg,
+                sky.center.dec_deg,
+                obs.transit_mjd(),
+                ref.lat_deg,
+                ref.lon_deg,
+                ref.height_m,
+            )
+        )
 
-    def freq_axis(self, sky: SkyModel, obs: Observation, bandwidth_hz: float) -> np.ndarray:
+    def freq_axis(
+        self, sky: SkyModel, obs: Observation, bandwidth_hz: float
+    ) -> np.ndarray:
         df = bandwidth_hz / self.n_chan
-        return self.band_center_hz(sky, obs) + (np.arange(self.n_chan) - self.n_chan // 2) * df
+        return (
+            self.band_center_hz(sky, obs)
+            + (np.arange(self.n_chan) - self.n_chan // 2) * df
+        )
 
     # ------------------------------------------------------------------
-    def run(self, sky: SkyModel, obs: Observation, only_visible: bool = True) -> VisData:
+    def run(
+        self, sky: SkyModel, obs: Observation, only_visible: bool = True
+    ) -> VisData:
         rec = self.receiver or obs.array.receiver
         if rec is None:
             raise ValueError("no receiver")
@@ -96,21 +120,29 @@ class SpectralVisibilitySimulator:
         keep = obs.visible(ha) if only_visible else np.ones(ha.size, bool)
         ha = ha[keep]
         t_mjd = obs.times_mjd()[keep]
-        q = obs.uvw(ha) * (freq[0] / obs.freq_hz)                          # at freq_hz[0]
+        q = obs.uvw(ha) * (freq[0] / obs.freq_hz)  # at freq_hz[0]
         ref = obs.array.reference
         if self.doppler and ha.size:
-            vc = v_lsr_correction_kms(sky.center.ra_deg, sky.center.dec_deg, t_mjd,
-                                      ref.lat_deg, ref.lon_deg, ref.height_m)
+            vc = v_lsr_correction_kms(
+                sky.center.ra_deg,
+                sky.center.dec_deg,
+                t_mjd,
+                ref.lat_deg,
+                ref.lon_deg,
+                ref.height_m,
+            )
         else:
             vc = np.zeros(ha.size)
-        f_lsr = freq[None, :] * (1.0 - vc[:, None] / C_KMS)                # v_LSR = v_topo + vc
+        f_lsr = freq[None, :] * (1.0 - vc[:, None] / C_KMS)  # v_LSR = v_topo + vc
         # shape of every component per integration and channel
         shapes = []
         for c in sky:
             sp = sky.spectra.get(c.name)
             shapes.append(sp.shape(f_lsr) if sp is not None else np.ones_like(f_lsr))
         theta = [math.hypot(c.dx_deg, c.dy_deg) for c in sky]
-        amp = np.array([[float(_beam_amp(s.antenna, th, obs.freq_hz)) for th in theta] for s in st])
+        amp = np.array(
+            [[float(_beam_amp(s.antenna, th, obs.freq_hz)) for th in theta] for s in st]
+        )
         s_in = np.zeros((len(st), ha.size, self.n_chan))
         for k in range(len(st)):
             for ci, c in enumerate(sky):
@@ -126,24 +158,62 @@ class SpectralVisibilitySimulator:
                 for ci, c in enumerate(sky):
                     if c.flux_jy == 0:
                         continue
-                    V[:, kc] += amp[i, ci] * amp[j, ci] * c.visibility(u * s, v * s) * shapes[ci][:, kc]
-            sig = np.sqrt((sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * df * obs.t_int_s))
+                    V[:, kc] += (
+                        amp[i, ci]
+                        * amp[j, ci]
+                        * c.visibility(u * s, v * s)
+                        * shapes[ci][:, kc]
+                    )
+            sig = np.sqrt(
+                (sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * df * obs.t_int_s)
+            )
             if self.add_noise:
-                V = V + sig * (rng.standard_normal(V.shape) + 1j * rng.standard_normal(V.shape))
-            for key, val in (("t", t_mjd), ("ha", ha), ("u", u), ("v", v), ("w", w),
-                             ("b", np.full(ha.size, b_idx)), ("vis", V), ("wt", 1.0 / sig ** 2)):
+                V = V + sig * (
+                    rng.standard_normal(V.shape) + 1j * rng.standard_normal(V.shape)
+                )
+            for key, val in (
+                ("t", t_mjd),
+                ("ha", ha),
+                ("u", u),
+                ("v", v),
+                ("w", w),
+                ("b", np.full(ha.size, b_idx)),
+                ("vis", V),
+                ("wt", 1.0 / sig**2),
+            ):
                 rows[key].append(val)
         cat = lambda k: np.concatenate(rows[k]) if rows[k] else np.zeros(0)
-        vis = np.concatenate(rows["vis"]) if rows["vis"] else np.zeros((0, self.n_chan), complex)
+        vis = (
+            np.concatenate(rows["vis"])
+            if rows["vis"]
+            else np.zeros((0, self.n_chan), complex)
+        )
         wt = np.concatenate(rows["wt"]) if rows["wt"] else np.zeros((0, self.n_chan))
-        return VisData(time_mjd=cat("t"), ha_deg=cat("ha"), u=cat("u"), v=cat("v"), w=cat("w"),
-                       baseline=cat("b").astype(int), vis=vis, weight=wt, freq_hz=freq,
-                       baseline_names=obs.array.baseline_names(),
-                       header={"OBJECT": obs.name or sky.name, "RA": sky.center.ra_deg,
-                               "DEC": sky.center.dec_deg, "TELESCOP": obs.array.name,
-                               "INSTRUME": rec.name, "BANDWID": bw, "CHANWID": df,
-                               "RESTFREQ": self.rest_hz or obs.freq_hz,
-                               "VLSRCORR": float(np.mean(vc)) if vc.size else 0.0,
-                               "DOPPLER": self.doppler, "INTTIME": obs.t_int_s, "SIMULATD": True,
-                               "NOISE": self.add_noise,
-                               "ORIGIN": "interferosim.observation.SpectralVisibilitySimulator"})
+        return VisData(
+            time_mjd=cat("t"),
+            ha_deg=cat("ha"),
+            u=cat("u"),
+            v=cat("v"),
+            w=cat("w"),
+            baseline=cat("b").astype(int),
+            vis=vis,
+            weight=wt,
+            freq_hz=freq,
+            baseline_names=obs.array.baseline_names(),
+            header={
+                "OBJECT": obs.name or sky.name,
+                "RA": sky.center.ra_deg,
+                "DEC": sky.center.dec_deg,
+                "TELESCOP": obs.array.name,
+                "INSTRUME": rec.name,
+                "BANDWID": bw,
+                "CHANWID": df,
+                "RESTFREQ": self.rest_hz or obs.freq_hz,
+                "VLSRCORR": float(np.mean(vc)) if vc.size else 0.0,
+                "DOPPLER": self.doppler,
+                "INTTIME": obs.t_int_s,
+                "SIMULATD": True,
+                "NOISE": self.add_noise,
+                "ORIGIN": "interferosim.observation.SpectralVisibilitySimulator",
+            },
+        )

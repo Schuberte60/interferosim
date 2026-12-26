@@ -27,14 +27,18 @@ Version 0.6.0 (2026-10-31): first implementation.
 
 from __future__ import annotations
 
-from typing import Dict, Optional
-
 import numpy as np
 
 from ..observation.geometry import SIDEREAL_DEG_PER_S
 from ..visdata import VisData
-from .correlate import (Accumulator, FringeSolution, apply_fringe_solution, correct_geometry,
-                        delay_rate_search, refine_fringe_solution)
+from .correlate import (
+    Accumulator,
+    FringeSolution,
+    apply_fringe_solution,
+    correct_geometry,
+    delay_rate_search,
+    refine_fringe_solution,
+)
 
 __all__ = ["FXCorrelator"]
 
@@ -50,9 +54,14 @@ class FXCorrelator:
         self.window = window
 
     # ------------------------------------------------------------------
-    def correct(self, blocks: Dict[str, "object"], sim, lha0_deg: float = 0.0,
-                solutions: Optional[Dict[str, FringeSolution]] = None,
-                model: bool = True) -> Dict[str, np.ndarray]:
+    def correct(
+        self,
+        blocks: dict[str, object],
+        sim,
+        lha0_deg: float = 0.0,
+        solutions: dict[str, FringeSolution] | None = None,
+        model: bool = True,
+    ) -> dict[str, np.ndarray]:
         """Streams of all stations aligned to the reference: model delay and
         fringe phase removed (``model``), then the residual fringe solution
         of each station (``solutions`` by station name)."""
@@ -61,17 +70,32 @@ class FXCorrelator:
         for k, st in enumerate(sim.array.stations):
             x = np.asarray(blocks[st.name].data)
             if model and k > 0:
-                x = correct_geometry(x, lambda t, k=k: sim.phase_centre_delay_s(k, t, lha0_deg),
-                                     sim.fs, sim.fc)
+                x = correct_geometry(
+                    x,
+                    lambda t, k=k: sim.phase_centre_delay_s(k, t, lha0_deg),
+                    sim.fs,
+                    sim.fc,
+                )
             if st.name in solutions:
                 x = apply_fringe_solution(x, solutions[st.name], sim.fs)
             out[st.name] = x
         return out
 
-    def search(self, blocks: Dict[str, "object"], sim, station: str, *, segment_s: float = 2.0,
-               start_s: float = 0.0, lha0_deg: float = 0.0, model: bool = True,
-               max_delay_samples: float = 64.0, max_rate_hz: float = 5.0,
-               n_rate: int = 201, refine: bool = True) -> FringeSolution:
+    def search(
+        self,
+        blocks: dict[str, object],
+        sim,
+        station: str,
+        *,
+        segment_s: float = 2.0,
+        start_s: float = 0.0,
+        lha0_deg: float = 0.0,
+        model: bool = True,
+        max_delay_samples: float = 64.0,
+        max_rate_hz: float = 5.0,
+        n_rate: int = 201,
+        refine: bool = True,
+    ) -> FringeSolution:
         """Residual delay and fringe rate of ``station`` against the reference
         on the segment [start_s, start_s + segment_s] after the model correction;
         with ``refine`` the solution is refined by phase fits
@@ -80,17 +104,29 @@ class FXCorrelator:
         streams = self.correct(blocks, sim, lha0_deg, model=model)
         n0 = int(start_s * sim.fs)
         n = int(segment_s * sim.fs)
-        a, b = streams[ref][n0:n0 + n], streams[station][n0:n0 + n]
-        sol = delay_rate_search(a, b, sim.fs, max_delay_samples=max_delay_samples,
-                                max_rate_hz=max_rate_hz, n_rate=n_rate)
+        a, b = streams[ref][n0 : n0 + n], streams[station][n0 : n0 + n]
+        sol = delay_rate_search(
+            a,
+            b,
+            sim.fs,
+            max_delay_samples=max_delay_samples,
+            max_rate_hz=max_rate_hz,
+            n_rate=n_rate,
+        )
         if refine:
             sol = refine_fringe_solution(a, b, sol, sim.fs, nfft=self.nfft)
         return sol
 
     # ------------------------------------------------------------------
-    def correlate(self, blocks: Dict[str, "object"], sim, lha0_deg: float = 0.0,
-                  solutions: Optional[Dict[str, FringeSolution]] = None, model: bool = True,
-                  start_mjd: float = 0.0) -> VisData:
+    def correlate(
+        self,
+        blocks: dict[str, object],
+        sim,
+        lha0_deg: float = 0.0,
+        solutions: dict[str, FringeSolution] | None = None,
+        model: bool = True,
+        start_mjd: float = 0.0,
+    ) -> VisData:
         """Cross spectra of all baselines, one row per integration and
         baseline, ``nfft`` channels."""
         streams = self.correct(blocks, sim, lha0_deg, solutions, model)
@@ -107,7 +143,7 @@ class FXCorrelator:
         t_mid = (np.arange(n_rows_t) + 0.5) * n_int / sim.fs
         for b_idx, (i, j) in enumerate(sim.array.baseline_pairs()):
             a_s, b_s = streams[st[i].name], streams[st[j].name]
-            q = sim.uvw(t_mid, lha0_deg)[b_idx] * (freq[0] / sim.fc)   # at freq_hz[0]
+            q = sim.uvw(t_mid, lha0_deg)[b_idx] * (freq[0] / sim.fc)  # at freq_hz[0]
             for r in range(n_rows_t):
                 acc = Accumulator.create(self.nfft, self.window)
                 sl = slice(r * n_int, (r + 1) * n_int)
@@ -116,18 +152,38 @@ class FXCorrelator:
                 pa = acc.auto_a / acc.n_win / wpow
                 pb = acc.auto_b / acc.n_win / wpow
                 var = pa * pb / (2.0 * acc.n_win)
-                rows["vis"].append(vis); rows["wt"].append(1.0 / np.maximum(var, 1e-300))
-            rows["t"].append(t_mid); rows["ha"].append(lha0_deg + SIDEREAL_DEG_PER_S * t_mid)
-            rows["u"].append(q[:, 0]); rows["v"].append(q[:, 1]); rows["w"].append(q[:, 2])
+                rows["vis"].append(vis)
+                rows["wt"].append(1.0 / np.maximum(var, 1e-300))
+            rows["t"].append(t_mid)
+            rows["ha"].append(lha0_deg + SIDEREAL_DEG_PER_S * t_mid)
+            rows["u"].append(q[:, 0])
+            rows["v"].append(q[:, 1])
+            rows["w"].append(q[:, 2])
             rows["b"].append(np.full(n_rows_t, b_idx))
         cat = lambda k: np.concatenate(rows[k])
-        return VisData(time_mjd=start_mjd + cat("t") / 86400.0, ha_deg=cat("ha"),
-                       u=cat("u"), v=cat("v"), w=cat("w"), baseline=cat("b").astype(int),
-                       vis=np.array(rows["vis"]), weight=np.array(rows["wt"]), freq_hz=freq,
-                       baseline_names=sim.array.baseline_names(),
-                       header={"OBJECT": sim.sky.center.label or sim.sky.name,
-                               "RA": sim.sky.center.ra_deg, "DEC": sim.sky.center.dec_deg,
-                               "TELESCOP": sim.array.name, "INSTRUME": sim.receiver.name,
-                               "NFFT": self.nfft, "INTTIME": n_int / sim.fs, "WINDOW": str(self.window),
-                               "MODELCOR": bool(model), "FRINGSOL": sorted((solutions or {}).keys()),
-                               "SIMULATD": True, "ORIGIN": "interferosim.signal.FXCorrelator"})
+        return VisData(
+            time_mjd=start_mjd + cat("t") / 86400.0,
+            ha_deg=cat("ha"),
+            u=cat("u"),
+            v=cat("v"),
+            w=cat("w"),
+            baseline=cat("b").astype(int),
+            vis=np.array(rows["vis"]),
+            weight=np.array(rows["wt"]),
+            freq_hz=freq,
+            baseline_names=sim.array.baseline_names(),
+            header={
+                "OBJECT": sim.sky.center.label or sim.sky.name,
+                "RA": sim.sky.center.ra_deg,
+                "DEC": sim.sky.center.dec_deg,
+                "TELESCOP": sim.array.name,
+                "INSTRUME": sim.receiver.name,
+                "NFFT": self.nfft,
+                "INTTIME": n_int / sim.fs,
+                "WINDOW": str(self.window),
+                "MODELCOR": bool(model),
+                "FRINGSOL": sorted((solutions or {}).keys()),
+                "SIMULATD": True,
+                "ORIGIN": "interferosim.signal.FXCorrelator",
+            },
+        )

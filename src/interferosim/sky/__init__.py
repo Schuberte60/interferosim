@@ -12,16 +12,43 @@ Example::
     img, x, y, pix = sky.render_map(npix=512)
 """
 
-from .components import (COMPONENT_KINDS, DiscSource, GaussianSource,
-                         PointSource, SkyComponent, component_from_dict)
+from .components import (
+    COMPONENT_KINDS,
+    DiscSource,
+    GaussianSource,
+    PointSource,
+    SkyComponent,
+    component_from_dict,
+)
 from .models import AM, AS, FieldCenter, SkyModel
-from .spectra import (AbsorptionSpectrum, FlatSpectrum, GaussianLineSpectrum, PowerLawSpectrum,
-                      Spectrum, frequency_from_velocity, radio_velocity_kms, spectrum_from_dict)
+from .spectra import (
+    AbsorptionSpectrum,
+    FlatSpectrum,
+    GaussianLineSpectrum,
+    PowerLawSpectrum,
+    Spectrum,
+    frequency_from_velocity,
+    radio_velocity_kms,
+    spectrum_from_dict,
+)
 
 __all__ = [
-    "SkyComponent", "PointSource", "GaussianSource", "DiscSource",
-    "COMPONENT_KINDS", "component_from_dict",
-    "FieldCenter", "SkyModel", "AS", "AM",
-    "Spectrum", "FlatSpectrum", "PowerLawSpectrum", "GaussianLineSpectrum", "AbsorptionSpectrum",
-    "spectrum_from_dict", "radio_velocity_kms", "frequency_from_velocity",
+    "AM",
+    "AS",
+    "COMPONENT_KINDS",
+    "AbsorptionSpectrum",
+    "DiscSource",
+    "FieldCenter",
+    "FlatSpectrum",
+    "GaussianLineSpectrum",
+    "GaussianSource",
+    "PointSource",
+    "PowerLawSpectrum",
+    "SkyComponent",
+    "SkyModel",
+    "Spectrum",
+    "component_from_dict",
+    "frequency_from_velocity",
+    "radio_velocity_kms",
+    "spectrum_from_dict",
 ]

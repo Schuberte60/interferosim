@@ -32,7 +32,7 @@ import tomllib
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Any, ClassVar, Dict, Optional, Type, Union
+from typing import Any, ClassVar
 
 import numpy as np
 from scipy.special import j1
@@ -40,18 +40,18 @@ from scipy.special import j1
 from ..constants import C_LIGHT, HI_21CM
 
 __all__ = [
+    "ANTENNA_TYPES",
     "Antenna",
     "Horn",
     "ParabolicDish",
     "Yagi",
-    "ANTENNA_TYPES",
     "antenna_from_dict",
-    "otf_circular",
     "hpbw_from_gain_deg",
+    "otf_circular",
 ]
 
 # Omega_A = GAUSS_BEAM_SOLID * HPBW^2 for a Gaussian main lobe
-GAUSS_BEAM_SOLID = math.pi / (4.0 * math.log(2.0))      # = 1.1331
+GAUSS_BEAM_SOLID = math.pi / (4.0 * math.log(2.0))  # = 1.1331
 
 
 def hpbw_from_gain_deg(gain_dbi: float) -> float:
@@ -113,25 +113,28 @@ class Antenna(ABC):
         """Antenna temperature in K per Jy of an unresolved source
         (one polarisation), A_eff / (2 k)."""
         from ..constants import JANSKY, K_BOLTZMANN
+
         return self.effective_area(f_hz) * JANSKY / (2.0 * K_BOLTZMANN)
 
     # ------------------------------------------------------------------
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Dictionary in the format of ``configs/antennas/*.toml``."""
-        d: Dict[str, Any] = {"name": self.name, "type": self.type}
+        d: dict[str, Any] = {"name": self.name, "type": self.type}
         for k, v in asdict(self).items():
             if k not in d and v is not None:
                 d[k] = v
         return d
 
-    def summary(self, f_hz: float = HI_21CM) -> Dict[str, float]:
+    def summary(self, f_hz: float = HI_21CM) -> dict[str, float]:
         """Key figures at one frequency (for tables)."""
-        return {"gain_dbi": self.gain_dbi(f_hz),
-                "a_eff_m2": self.effective_area(f_hz),
-                "hpbw_deg": self.hpbw_deg(f_hz)}
+        return {
+            "gain_dbi": self.gain_dbi(f_hz),
+            "a_eff_m2": self.effective_area(f_hz),
+            "hpbw_deg": self.hpbw_deg(f_hz),
+        }
 
     @classmethod
-    def from_toml(cls, path: Union[str, Path]) -> "Antenna":
+    def from_toml(cls, path: str | Path) -> Antenna:
         """Read an antenna from ``configs/antennas/<name>.toml``; the key
         ``type`` selects the class."""
         with open(path, "rb") as fh:
@@ -149,7 +152,7 @@ class Horn(Antenna):
     """
 
     gain_dbi_nominal: float = 15.0
-    design_freq_hz: Optional[float] = None
+    design_freq_hz: float | None = None
 
     type: ClassVar[str] = "horn"
 
@@ -243,7 +246,7 @@ class ParabolicDish(Antenna):
 
 
 # ======================================================================
-ANTENNA_TYPES: Dict[str, Type[Antenna]] = {
+ANTENNA_TYPES: dict[str, type[Antenna]] = {
     Horn.type: Horn,
     Yagi.type: Yagi,
     ParabolicDish.type: ParabolicDish,
@@ -253,11 +256,13 @@ ANTENNA_TYPES: Dict[str, Type[Antenna]] = {
 _TOML_ALIASES = {"gain_dbi": "gain_dbi_nominal"}
 
 
-def antenna_from_dict(d: Dict[str, Any]) -> Antenna:
+def antenna_from_dict(d: dict[str, Any]) -> Antenna:
     """Create an antenna from a configuration dictionary (``type`` key)."""
     kind = str(d.get("type", "")).lower()
     if kind not in ANTENNA_TYPES:
-        raise ValueError(f"unknown antenna type {kind!r} (known: {', '.join(ANTENNA_TYPES)})")
+        raise ValueError(
+            f"unknown antenna type {kind!r} (known: {', '.join(ANTENNA_TYPES)})"
+        )
     cls = ANTENNA_TYPES[kind]
     allowed = {f.name for f in fields(cls)}
     kwargs = {}

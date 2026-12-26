@@ -6,8 +6,22 @@ Version 0.7.0 (2026-10-31): Image, Gridder, NaturalWeighting, UniformWeighting,
 WienerWeighting, Imager (module core).
 """
 
-from .core import (Gridder, Image, Imager, NaturalWeighting, UniformWeighting, Weighting,
-                   WienerWeighting)
+from .core import (
+    Gridder,
+    Image,
+    Imager,
+    NaturalWeighting,
+    UniformWeighting,
+    Weighting,
+    WienerWeighting,
+)
 
-__all__: list[str] = ["Image", "Gridder", "Weighting", "NaturalWeighting", "UniformWeighting",
-                      "WienerWeighting", "Imager"]
+__all__: list[str] = [
+    "Gridder",
+    "Image",
+    "Imager",
+    "NaturalWeighting",
+    "UniformWeighting",
+    "Weighting",
+    "WienerWeighting",
+]

@@ -13,9 +13,7 @@ Version 0.5.0 (2026-10-31): first implementation.
 
 from __future__ import annotations
 
-import math
-from datetime import datetime, timezone
-from typing import Tuple
+from datetime import UTC, datetime
 
 import numpy as np
 
@@ -27,13 +25,13 @@ def mjd_from_iso(text: str) -> float:
     ("2026-11-01T11:30:00"), interpreted as UTC."""
     dt = datetime.fromisoformat(text)
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt.timestamp() / 86400.0 + 40587.0
 
 
-def sun_radec_deg(mjd) -> Tuple[np.ndarray, np.ndarray]:
+def sun_radec_deg(mjd) -> tuple[np.ndarray, np.ndarray]:
     """(RA, Dec) of the Sun in degrees (J2000-ish, apparent, low precision)."""
-    n = np.asarray(mjd, dtype=float) - 51544.5            # days from J2000.0
+    n = np.asarray(mjd, dtype=float) - 51544.5  # days from J2000.0
     L = np.radians(np.mod(280.460 + 0.9856474 * n, 360.0))
     g = np.radians(np.mod(357.528 + 0.9856003 * n, 360.0))
     lam = L + np.radians(1.915) * np.sin(g) + np.radians(0.020) * np.sin(2 * g)

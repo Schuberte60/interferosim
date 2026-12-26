@@ -28,15 +28,24 @@ from __future__ import annotations
 import math
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Sequence, Tuple, Type
+from typing import Any
 
 import numpy as np
 
 C_KMS = 299_792.458
 
-__all__ = ["Spectrum", "FlatSpectrum", "PowerLawSpectrum", "GaussianLineSpectrum",
-           "AbsorptionSpectrum", "spectrum_from_dict", "SPECTRUM_TYPES",
-           "radio_velocity_kms", "frequency_from_velocity", "C_KMS"]
+__all__ = [
+    "C_KMS",
+    "SPECTRUM_TYPES",
+    "AbsorptionSpectrum",
+    "FlatSpectrum",
+    "GaussianLineSpectrum",
+    "PowerLawSpectrum",
+    "Spectrum",
+    "frequency_from_velocity",
+    "radio_velocity_kms",
+    "spectrum_from_dict",
+]
 
 
 def radio_velocity_kms(freq_hz, rest_hz: float) -> np.ndarray:
@@ -84,7 +93,7 @@ class Spectrum(ABC):
     def shape(self, freq_hz) -> np.ndarray:
         """Relative flux density at the (LSR-frame) frequencies ``freq_hz``."""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         d = {"type": self.type}
         d.update(asdict(self))
         return d
@@ -134,7 +143,7 @@ class AbsorptionSpectrum(Spectrum):
     exp(-tau(v)); tau(v) = sum of Gaussians given as (v_kms, fwhm_kms, tau0)."""
 
     rest_hz: float = 1.420405751768e9
-    lines: List[Tuple[float, float, float]] = field(default_factory=list)
+    lines: list[tuple[float, float, float]] = field(default_factory=list)
     alpha: float = 0.0
     ref_hz: float = 1.420405751768e9
     type = "absorption"
@@ -150,13 +159,13 @@ class AbsorptionSpectrum(Spectrum):
         f = np.asarray(freq_hz, dtype=float)
         return (f / self.ref_hz) ** self.alpha * np.exp(-self.tau(f))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         d = super().to_dict()
         d["lines"] = [list(x) for x in self.lines]
         return d
 
 
-SPECTRUM_TYPES: Dict[str, Type[Spectrum]] = {
+SPECTRUM_TYPES: dict[str, type[Spectrum]] = {
     FlatSpectrum.type: FlatSpectrum,
     PowerLawSpectrum.type: PowerLawSpectrum,
     GaussianLineSpectrum.type: GaussianLineSpectrum,
@@ -164,11 +173,13 @@ SPECTRUM_TYPES: Dict[str, Type[Spectrum]] = {
 }
 
 
-def spectrum_from_dict(d: Dict[str, Any]) -> Spectrum:
+def spectrum_from_dict(d: dict[str, Any]) -> Spectrum:
     """Spectrum from its JSON form ``{"type": ..., parameters}``."""
     t = str(d.get("type", "flat"))
     if t not in SPECTRUM_TYPES:
-        raise ValueError(f"unknown spectrum type {t!r} (known: {', '.join(SPECTRUM_TYPES)})")
+        raise ValueError(
+            f"unknown spectrum type {t!r} (known: {', '.join(SPECTRUM_TYPES)})"
+        )
     kw = {k: v for k, v in d.items() if k != "type"}
     if t == "absorption" and "lines" in kw:
         kw["lines"] = [tuple(float(y) for y in x) for x in kw["lines"]]

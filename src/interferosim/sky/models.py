@@ -35,20 +35,20 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 
-from .components import (GaussianSource, PointSource, SkyComponent,
-                         component_from_dict)
+from .components import GaussianSource, PointSource, SkyComponent, component_from_dict
 from .spectra import Spectrum, spectrum_from_dict
 
-__all__ = ["FieldCenter", "SkyModel", "AS", "AM"]
+__all__ = ["AM", "AS", "FieldCenter", "SkyModel"]
 
-AS = 1.0 / 3600.0          # arc second in degrees
-AM = 1.0 / 60.0            # arc minute in degrees
+AS = 1.0 / 3600.0  # arc second in degrees
+AM = 1.0 / 60.0  # arc minute in degrees
 
 
 @dataclass
@@ -56,33 +56,37 @@ class FieldCenter:
     """Phase centre of the field (J2000, degrees)."""
 
     label: str = ""
-    ra_deg: Optional[float] = None
-    dec_deg: Optional[float] = None
+    ra_deg: float | None = None
+    dec_deg: float | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {"label": self.label, "ra_deg": self.ra_deg, "dec_deg": self.dec_deg}
 
     @classmethod
-    def from_dict(cls, d: Optional[Dict[str, Any]]) -> "FieldCenter":
+    def from_dict(cls, d: dict[str, Any] | None) -> FieldCenter:
         d = d or {}
-        return cls(label=str(d.get("label", "")),
-                   ra_deg=None if d.get("ra_deg") is None else float(d["ra_deg"]),
-                   dec_deg=None if d.get("dec_deg") is None else float(d["dec_deg"]))
+        return cls(
+            label=str(d.get("label", "")),
+            ra_deg=None if d.get("ra_deg") is None else float(d["ra_deg"]),
+            dec_deg=None if d.get("dec_deg") is None else float(d["dec_deg"]),
+        )
 
 
 @dataclass
 class SkyModel:
     """Field centre plus components; renders images and visibilities."""
 
-    components: List[SkyComponent] = field(default_factory=list)
+    components: list[SkyComponent] = field(default_factory=list)
     center: FieldCenter = field(default_factory=FieldCenter)
     note: str = ""
     name: str = ""
-    spectra: Dict[str, Spectrum] = field(default_factory=dict)     # by component name (0.9.0)
+    spectra: dict[str, Spectrum] = field(
+        default_factory=dict
+    )  # by component name (0.9.0)
 
     # ------------------------------------------------------------------
     # building
-    def add(self, component: SkyComponent) -> "SkyModel":
+    def add(self, component: SkyComponent) -> SkyModel:
         """Append a component; returns the model (allows chaining)."""
         if not isinstance(component, SkyComponent):
             raise TypeError("component must be a SkyComponent")
@@ -107,17 +111,21 @@ class SkyModel:
 
     # ------------------------------------------------------------------
     # geometry of the field
-    def bounding_box_deg(self) -> Tuple[float, float, float, float]:
+    def bounding_box_deg(self) -> tuple[float, float, float, float]:
         """(x_min, x_max, y_min, y_max) of all components incl. their extent."""
         if not self.components:
             return (-0.5, 0.5, -0.5, 0.5)
         h = [0.5 * c.extent_deg for c in self.components]
         xs = [c.dx_deg for c in self.components]
         ys = [c.dy_deg for c in self.components]
-        return (min(x - e for x, e in zip(xs, h)), max(x + e for x, e in zip(xs, h)),
-                min(y - e for y, e in zip(ys, h)), max(y + e for y, e in zip(ys, h)))
+        return (
+            min(x - e for x, e in zip(xs, h)),
+            max(x + e for x, e in zip(xs, h)),
+            min(y - e for y, e in zip(ys, h)),
+            max(y + e for y, e in zip(ys, h)),
+        )
 
-    def map_center_deg(self) -> Tuple[float, float]:
+    def map_center_deg(self) -> tuple[float, float]:
         """Centre of the bounding box (default centre of a map)."""
         x0, x1, y0, y1 = self.bounding_box_deg()
         return 0.5 * (x0 + x1), 0.5 * (y0 + y1)
@@ -129,12 +137,17 @@ class SkyModel:
             return 1.0
         x0, x1, y0, y1 = self.bounding_box_deg()
         width = max(x1 - x0, y1 - y0)
-        if width <= 0:                    # only point sources at one position
+        if width <= 0:  # only point sources at one position
             width = 60.0 / 3600.0
         return float(width * margin)
 
-    def grid(self, fov_deg: Optional[float] = None, pix_deg: Optional[float] = None,
-             npix: int = 512, center_deg: Optional[Tuple[float, float]] = None):
+    def grid(
+        self,
+        fov_deg: float | None = None,
+        pix_deg: float | None = None,
+        npix: int = 512,
+        center_deg: tuple[float, float] | None = None,
+    ):
         """Pixel axes (x_deg, y_deg) and pixel size of a square map.
 
         ``fov_deg`` defaults to :meth:`extent_deg`; ``pix_deg`` to fov/npix.
@@ -152,16 +165,22 @@ class SkyModel:
 
     # ------------------------------------------------------------------
     # products
-    def render(self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float,
-               dtype=np.float32) -> np.ndarray:
+    def render(
+        self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float, dtype=np.float32
+    ) -> np.ndarray:
         """Image in Jy per pixel on the axes x_deg (east), y_deg (north)."""
         img = np.zeros((np.size(y_deg), np.size(x_deg)), dtype=dtype)
         for c in self.components:
             c.render(x_deg, y_deg, pix_deg, img)
         return img
 
-    def render_map(self, fov_deg: Optional[float] = None, pix_deg: Optional[float] = None,
-                   npix: int = 512, center_deg: Optional[Tuple[float, float]] = None):
+    def render_map(
+        self,
+        fov_deg: float | None = None,
+        pix_deg: float | None = None,
+        npix: int = 512,
+        center_deg: tuple[float, float] | None = None,
+    ):
         """Convenience: returns (image, x_deg, y_deg, pix_deg)."""
         x, y, pix = self.grid(fov_deg, pix_deg, npix, center_deg)
         return self.render(x, y, pix), x, y, pix
@@ -177,31 +196,40 @@ class SkyModel:
 
     # ------------------------------------------------------------------
     # spectra (0.9.0)
-    def set_spectrum(self, name: str, spectrum: Spectrum) -> "SkyModel":
+    def set_spectrum(self, name: str, spectrum: Spectrum) -> SkyModel:
         """Attach ``spectrum`` to the component ``name``; returns the model."""
-        self[name]                                        # KeyError if unknown
+        self[name]  # KeyError if unknown
         self.spectra[name] = spectrum
         return self
 
-    def flux_at(self, component: Union[str, SkyComponent], freq_hz) -> np.ndarray:
+    def flux_at(self, component: str | SkyComponent, freq_hz) -> np.ndarray:
         """Flux density [Jy] of a component at the LSR-frame frequencies."""
         c = self[component] if isinstance(component, str) else component
         sp = self.spectra.get(c.name)
         f = np.asarray(freq_hz, dtype=float)
         return c.flux_jy * (sp.shape(f) if sp is not None else np.ones_like(f))
 
-    def at_frequency(self, freq_hz: float) -> "SkyModel":
+    def at_frequency(self, freq_hz: float) -> SkyModel:
         """Copy of the model with every flux density evaluated at ``freq_hz``
         (spectra dropped): a continuum snapshot for the single-frequency tools."""
-        comps = [replace(c, flux_jy=float(self.flux_at(c, freq_hz))) for c in self.components]
-        return SkyModel(components=comps, center=copy.copy(self.center), note=self.note,
-                        name=f"{self.name}@{freq_hz / 1e6:.4f}MHz")
+        comps = [
+            replace(c, flux_jy=float(self.flux_at(c, freq_hz))) for c in self.components
+        ]
+        return SkyModel(
+            components=comps,
+            center=copy.copy(self.center),
+            note=self.note,
+            name=f"{self.name}@{freq_hz / 1e6:.4f}MHz",
+        )
 
     def spectrum_jy(self, freq_hz) -> np.ndarray:
         """Total flux density over frequency (single dish without beam)."""
         f = np.asarray(freq_hz, dtype=float)
-        return np.sum([self.flux_at(c, f) for c in self.components], axis=0) if self.components \
+        return (
+            np.sum([self.flux_at(c, f) for c in self.components], axis=0)
+            if self.components
             else np.zeros_like(f)
+        )
 
     def visibility_spectrum(self, u, v, freq_hz, ref_hz: float) -> np.ndarray:
         """Visibilities [Jy] over frequency: u, v in wavelengths at ``ref_hz``
@@ -214,14 +242,15 @@ class SkyModel:
         for k, fk in enumerate(f):
             s = fk / ref_hz
             for c in self.components:
-                out[:, k] += c.visibility(u * s, v * s) * (self.flux_at(c, fk) / c.flux_jy
-                                                           if c.flux_jy else 0.0)
+                out[:, k] += c.visibility(u * s, v * s) * (
+                    self.flux_at(c, fk) / c.flux_jy if c.flux_jy else 0.0
+                )
         return out
 
     # ------------------------------------------------------------------
     # file format (AAS6 sim_sky.json)
-    def to_dict(self) -> Dict[str, Any]:
-        d: Dict[str, Any] = {}
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {}
         if self.note:
             d["_note"] = self.note
         if self.name:
@@ -234,22 +263,32 @@ class SkyModel:
         return d
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "SkyModel":
+    def from_dict(cls, d: dict[str, Any]) -> SkyModel:
         comps = [component_from_dict(c) for c in d.get("components", [])]
-        spectra = {c["name"]: spectrum_from_dict(c["spectrum"])
-                   for c in d.get("components", []) if isinstance(c.get("spectrum"), dict)}
+        spectra = {
+            c["name"]: spectrum_from_dict(c["spectrum"])
+            for c in d.get("components", [])
+            if isinstance(c.get("spectrum"), dict)
+        }
         note = str(d.get("_note", d.get("_hinweis", "")))
-        return cls(components=comps, center=FieldCenter.from_dict(d.get("center")),
-                   note=note, name=str(d.get("name", "")), spectra=spectra)
+        return cls(
+            components=comps,
+            center=FieldCenter.from_dict(d.get("center")),
+            note=note,
+            name=str(d.get("name", "")),
+            spectra=spectra,
+        )
 
-    def to_json(self, path: Union[str, Path], indent: int = 2) -> Path:
+    def to_json(self, path: str | Path, indent: int = 2) -> Path:
         path = Path(path)
-        path.write_text(json.dumps(self.to_dict(), indent=indent, ensure_ascii=False),
-                        encoding="utf-8")
+        path.write_text(
+            json.dumps(self.to_dict(), indent=indent, ensure_ascii=False),
+            encoding="utf-8",
+        )
         return path
 
     @classmethod
-    def from_json(cls, path: Union[str, Path]) -> "SkyModel":
+    def from_json(cls, path: str | Path) -> SkyModel:
         path = Path(path)
         model = cls.from_dict(json.loads(path.read_text(encoding="utf-8")))
         if not model.name:
@@ -258,7 +297,7 @@ class SkyModel:
 
     # ------------------------------------------------------------------
     @classmethod
-    def demo(cls) -> "SkyModel":
+    def demo(cls) -> SkyModel:
         """Demo field of aas6sim (``model.demo_sky()``), centred on W3(OH)
         as in AAS6 ``json/interfero/sim_sky.json``.
 
@@ -279,7 +318,9 @@ class SkyModel:
             PointSource("Maser M2", 0.30 + 5.2 * AS, 0.45 - 1.5 * AS, 45.0),
             PointSource("Maser M3", 0.30 + 14.0 * AS, 0.45 + 9.0 * AS, 20.0),
         ]
-        return cls(components=list(comps),
-                   center=FieldCenter("W3(OH)", 36.7661, 61.8742),
-                   note="Demo field of aas6sim (model.demo_sky()), field centre W3(OH).",
-                   name="aas6_demo")
+        return cls(
+            components=list(comps),
+            center=FieldCenter("W3(OH)", 36.7661, 61.8742),
+            note="Demo field of aas6sim (model.demo_sky()), field centre W3(OH).",
+            name="aas6_demo",
+        )

@@ -49,18 +49,23 @@ import json
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Optional, Union
 
 import numpy as np
 
 from ..constants import C_LIGHT
 from ..instrument import Array, Receiver
-from ..observation.geometry import (SIDEREAL_DEG_PER_S, direction, elevation_deg,
-                                    geometric_delay, gha_deg, uvw)
+from ..observation.geometry import (
+    SIDEREAL_DEG_PER_S,
+    direction,
+    elevation_deg,
+    geometric_delay,
+    gha_deg,
+    uvw,
+)
 from ..sky import SkyModel
 from .correlate import fractional_delay
 
-__all__ = ["IQBlock", "StationErrors", "IQSimulator", "quantize"]
+__all__ = ["IQBlock", "IQSimulator", "StationErrors", "quantize"]
 
 
 # ======================================================================
@@ -69,11 +74,11 @@ class IQBlock:
     """Complex baseband samples of one station."""
 
     station: str
-    data: np.ndarray                 # complex64, shape (n,)
+    data: np.ndarray  # complex64, shape (n,)
     sample_rate_sps: float
     center_freq_hz: float
-    t0_s: float = 0.0                # start time relative to the simulation start
-    meta: Dict[str, object] = field(default_factory=dict)
+    t0_s: float = 0.0  # start time relative to the simulation start
+    meta: dict[str, object] = field(default_factory=dict)
 
     @property
     def duration_s(self) -> float:
@@ -83,7 +88,7 @@ class IQBlock:
         """Sample times in seconds from the simulation start."""
         return self.t0_s + np.arange(self.data.size) / self.sample_rate_sps
 
-    def save_sigmf(self, path: Union[str, Path]) -> Path:
+    def save_sigmf(self, path: str | Path) -> Path:
         """Write the block as SigMF recording: ``<path>.sigmf-data``
         (complex float32, little endian) and ``<path>.sigmf-meta`` (JSON).
         Returns the path of the meta file."""
@@ -92,13 +97,25 @@ class IQBlock:
         data_path = base.with_suffix(".sigmf-data")
         self.data.astype("<c8").tofile(data_path)
         meta = {
-            "global": {"core:datatype": "cf32_le", "core:sample_rate": self.sample_rate_sps,
-                       "core:version": "1.0.0", "core:recorder": "interferosim",
-                       "core:description": f"simulated IQ samples, station {self.station}",
-                       "interferosim:meta": {k: v for k, v in self.meta.items()
-                                             if isinstance(v, (int, float, str, bool, list))}},
-            "captures": [{"core:sample_start": 0, "core:frequency": self.center_freq_hz,
-                          "interferosim:t0_s": self.t0_s}],
+            "global": {
+                "core:datatype": "cf32_le",
+                "core:sample_rate": self.sample_rate_sps,
+                "core:version": "1.0.0",
+                "core:recorder": "interferosim",
+                "core:description": f"simulated IQ samples, station {self.station}",
+                "interferosim:meta": {
+                    k: v
+                    for k, v in self.meta.items()
+                    if isinstance(v, (int, float, str, bool, list))
+                },
+            },
+            "captures": [
+                {
+                    "core:sample_start": 0,
+                    "core:frequency": self.center_freq_hz,
+                    "interferosim:t0_s": self.t0_s,
+                }
+            ],
             "annotations": [],
         }
         meta_path = base.with_suffix(".sigmf-meta")
@@ -111,14 +128,18 @@ class IQBlock:
 class StationErrors:
     """Instrument errors of one station (all zero: ideal station)."""
 
-    lo_offset_hz: float = 0.0        # frequency error of the LO
-    lo_phase_rad: float = 0.0        # phase of the LO at t = 0
-    clock_offset_s: float = 0.0      # sample clock / time stamp error
+    lo_offset_hz: float = 0.0  # frequency error of the LO
+    lo_phase_rad: float = 0.0  # phase of the LO at t = 0
+    clock_offset_s: float = 0.0  # sample clock / time stamp error
 
     @classmethod
-    def from_receiver(cls, receiver: Receiver, rng: np.random.Generator,
-                      clock_source: Optional[str] = None,
-                      f_hz: Optional[float] = None) -> "StationErrors":
+    def from_receiver(
+        cls,
+        receiver: Receiver,
+        rng: np.random.Generator,
+        clock_source: str | None = None,
+        f_hz: float | None = None,
+    ) -> StationErrors:
         """Random errors within the data-sheet limits of ``receiver``:
         LO offset uniform in +-y f, LO phase uniform, clock offset uniform in
         +-PPS accuracy if the time comes from a GPSDO (else 0)."""
@@ -126,13 +147,15 @@ class StationErrors:
         dt = 0.0
         if receiver.time_source == "gpsdo" and receiver.pps_accuracy_ns:
             dt = receiver.pps_accuracy_ns * 1e-9
-        return cls(lo_offset_hz=float(rng.uniform(-df, df)),
-                   lo_phase_rad=float(rng.uniform(0, 2 * math.pi)),
-                   clock_offset_s=float(rng.uniform(-dt, dt)))
+        return cls(
+            lo_offset_hz=float(rng.uniform(-df, df)),
+            lo_phase_rad=float(rng.uniform(0, 2 * math.pi)),
+            clock_offset_s=float(rng.uniform(-dt, dt)),
+        )
 
 
 # ======================================================================
-def quantize(x: np.ndarray, bits: int, rms_fraction: Optional[float] = None) -> np.ndarray:
+def quantize(x: np.ndarray, bits: int, rms_fraction: float | None = None) -> np.ndarray:
     """Quantise I and Q to ``bits`` bits (two's complement levels) and return
     the result in the original units (levels times step).
 
@@ -143,7 +166,7 @@ def quantize(x: np.ndarray, bits: int, rms_fraction: Optional[float] = None) -> 
     if bits < 1:
         raise ValueError("bits must be >= 1")
     rms = float(np.sqrt(np.mean(np.abs(x) ** 2) / 2.0)) or 1.0
-    if bits == 1:                                      # sign only
+    if bits == 1:  # sign only
         return (np.sign(x.real) + 1j * np.sign(x.imag)).astype(np.complex64) * rms
     full = 2 ** (bits - 1)
     if rms_fraction is None:
@@ -154,6 +177,7 @@ def quantize(x: np.ndarray, bits: int, rms_fraction: Optional[float] = None) -> 
     def q(v):
         # mid-rise quantiser: levels (k + 1/2) step, k = -full .. full-1
         return (np.clip(np.floor(v / step), -full, full - 1) + 0.5) * step
+
     return (q(x.real) + 1j * q(x.imag)).astype(np.complex64)
 
 
@@ -176,12 +200,20 @@ class IQSimulator:
         Seed of the random generators (sky signal, noise, sub-sources).
     """
 
-    def __init__(self, sky: SkyModel, array: Array, receiver: Optional[Receiver] = None, *,
-                 sample_rate_sps: Optional[float] = None,
-                 center_freq_hz: Optional[float] = None,
-                 errors: Optional[Dict[str, StationErrors]] = None,
-                 seed: int = 1, block_size: int = 16384,
-                 receiver_noise: bool = True, sky_signal: bool = True):
+    def __init__(
+        self,
+        sky: SkyModel,
+        array: Array,
+        receiver: Receiver | None = None,
+        *,
+        sample_rate_sps: float | None = None,
+        center_freq_hz: float | None = None,
+        errors: dict[str, StationErrors] | None = None,
+        seed: int = 1,
+        block_size: int = 16384,
+        receiver_noise: bool = True,
+        sky_signal: bool = True,
+    ):
         if sky.center.ra_deg is None or sky.center.dec_deg is None:
             raise ValueError("the sky model needs a field centre with RA/Dec")
         self.sky = sky
@@ -190,7 +222,9 @@ class IQSimulator:
         if self.receiver is None:
             raise ValueError("no receiver: pass one or use an array with a receiver")
         self.fs = float(sample_rate_sps or self.receiver.sample_rate_sps)
-        self.fc = float(center_freq_hz or self.receiver.center_freq_hz or 1.420405751768e9)
+        self.fc = float(
+            center_freq_hz or self.receiver.center_freq_hz or 1.420405751768e9
+        )
         self.errors = errors or {}
         self.seed = int(seed)
         self.block_size = int(block_size)
@@ -207,16 +241,25 @@ class IQSimulator:
         """Greenwich hour angle at time ``t_s`` after the start, for the
         local hour angle ``lha0_deg`` at the reference station at t = 0."""
         ref = self.array.reference
-        return gha_deg(self.sky.center.ra_deg, lha_deg=lha0_deg + SIDEREAL_DEG_PER_S *
-                       np.asarray(t_s, dtype=float), lon_deg=ref.lon_deg)
+        return gha_deg(
+            self.sky.center.ra_deg,
+            lha_deg=lha0_deg + SIDEREAL_DEG_PER_S * np.asarray(t_s, dtype=float),
+            lon_deg=ref.lon_deg,
+        )
 
     def uvw(self, t_s, lha0_deg: float = 0.0) -> np.ndarray:
         """(u, v, w) of all baselines, shape (n_baselines, n_t, 3)."""
         g = self.gha_deg(t_s, lha0_deg)
-        return np.stack([uvw(b, self.sky.center.dec_deg, g, self.wavelength_m)
-                         for b in self.array.baselines()])
+        return np.stack(
+            [
+                uvw(b, self.sky.center.dec_deg, g, self.wavelength_m)
+                for b in self.array.baselines()
+            ]
+        )
 
-    def phase_centre_delay_s(self, station: int, t_s, lha0_deg: float = 0.0) -> np.ndarray:
+    def phase_centre_delay_s(
+        self, station: int, t_s, lha0_deg: float = 0.0
+    ) -> np.ndarray:
         """Geometric delay of the phase centre for station ``station``
         relative to the reference, at times ``t_s``."""
         r = [s.ecef_m() for s in self.array.stations]
@@ -227,7 +270,9 @@ class IQSimulator:
         """Elevation of the phase centre at the reference station."""
         ref = self.array.reference
         g = self.gha_deg(t_s, lha0_deg)
-        return elevation_deg(direction(self.sky.center.dec_deg, g), ref.lat_deg, ref.lon_deg)
+        return elevation_deg(
+            direction(self.sky.center.dec_deg, g), ref.lat_deg, ref.lon_deg
+        )
 
     def _beam_amplitudes(self) -> np.ndarray:
         """sqrt(P_k) of every component at its centre, shape (n_st, n_comp)."""
@@ -263,12 +308,17 @@ class IQSimulator:
         st = self.array.stations
         tot = []
         for k in (i, j):
-            sefd = self.receiver.sefd_jy(st[k].antenna, self.fc) if st[k].antenna else 0.0
-            tot.append(sefd * self.receiver_noise + self.station_sky_power_jy(k) * self.sky_signal)
+            sefd = (
+                self.receiver.sefd_jy(st[k].antenna, self.fc) if st[k].antenna else 0.0
+            )
+            tot.append(
+                sefd * self.receiver_noise
+                + self.station_sky_power_jy(k) * self.sky_signal
+            )
         return math.sqrt(tot[0] * tot[1] / (2.0 * self.fs * t_avg_s))
 
     # ------------------------------------------------------------------
-    def simulate(self, duration_s: float, lha0_deg: float = 0.0) -> Dict[str, IQBlock]:
+    def simulate(self, duration_s: float, lha0_deg: float = 0.0) -> dict[str, IQBlock]:
         """IQ samples of all stations for ``duration_s`` seconds, starting at
         the local hour angle ``lha0_deg`` of the phase centre at the
         reference station. Returns {station name: IQBlock}.
@@ -293,11 +343,16 @@ class IQSimulator:
         dec = self.sky.center.dec_deg
         rec = self.receiver
         sefd = [rec.sefd_jy(s.antenna, self.fc) if s.antenna else 0.0 for s in stations]
-        amp = self._beam_amplitudes()                               # (n_st, n_comp)
+        amp = self._beam_amplitudes()  # (n_st, n_comp)
         pairs = [(i, j) for i in range(n_st) for j in range(i + 1, n_st)]
         # largest differential delay (component edge) against one sample
-        reach = max((math.radians(math.hypot(c.dx_deg, c.dy_deg) + 0.5 * c.extent_deg)
-                     for c in self.sky), default=0.0)
+        reach = max(
+            (
+                math.radians(math.hypot(c.dx_deg, c.dy_deg) + 0.5 * c.extent_deg)
+                for c in self.sky
+            ),
+            default=0.0,
+        )
         max_dd = float(np.linalg.norm(bvec, axis=1).max() * reach / C_LIGHT * self.fs)
         err = [self.errors.get(s.name, StationErrors()) for s in stations]
 
@@ -307,7 +362,7 @@ class IQSimulator:
         max_delay = np.linalg.norm(bvec, axis=1).max() / C_LIGHT
         max_clock = max(abs(e.clock_offset_s) for e in err)
         pad = int(math.ceil((max_delay + max_clock) * self.fs)) + 8
-        g_eps = 0.01                                                # degrees, for the delay rate
+        g_eps = 0.01  # degrees, for the delay rate
 
         for b0 in range(0, n_total, self.block_size):
             n = min(self.block_size, n_total - b0)
@@ -315,50 +370,71 @@ class IQSimulator:
             t_mid = t[0] + 0.5 * n / self.fs
             g_mid = float(self.gha_deg(t_mid, lha0_deg))
             s0 = direction(dec, g_mid)
-            tau0 = -(bvec @ s0) / C_LIGHT                                   # (n_st,)
+            tau0 = -(bvec @ s0) / C_LIGHT  # (n_st,)
             tau0b = -(bvec @ direction(dec, g_mid + g_eps)) / C_LIGHT
             rate0 = (tau0b - tau0) / (g_eps / SIDEREAL_DEG_PER_S)
             if self.sky_signal and len(self.sky):
                 # covariance of the station sky signals from the component visibilities
                 R = np.zeros((n_st, n_st), complex)
                 for k in range(n_st):
-                    R[k, k] = sum(c.flux_jy * amp[k, c_i] ** 2 for c_i, c in enumerate(self.sky))
-                for (i, j) in pairs:
+                    R[k, k] = sum(
+                        c.flux_jy * amp[k, c_i] ** 2 for c_i, c in enumerate(self.sky)
+                    )
+                for i, j in pairs:
                     u_, v_, _ = uvw(bvec[j] - bvec[i], dec, g_mid, self.wavelength_m)
-                    vij = sum(amp[i, c_i] * amp[j, c_i] * c.visibility(u_, v_)
-                              for c_i, c in enumerate(self.sky))
+                    vij = sum(
+                        amp[i, c_i] * amp[j, c_i] * c.visibility(u_, v_)
+                        for c_i, c in enumerate(self.sky)
+                    )
                     R[i, j] = complex(vij)
                     R[j, i] = np.conj(R[i, j])
                 w, U = np.linalg.eigh(R)
                 L = U * np.sqrt(np.clip(w, 0.0, None))[None, :]
-                Z = (rng_sig.standard_normal((n_st, n + 2 * pad))
-                     + 1j * rng_sig.standard_normal((n_st, n + 2 * pad))) / math.sqrt(2.0)
+                Z = (
+                    rng_sig.standard_normal((n_st, n + 2 * pad))
+                    + 1j * rng_sig.standard_normal((n_st, n + 2 * pad))
+                ) / math.sqrt(2.0)
                 Y = L @ Z
             else:
                 Y = np.zeros((n_st, n + 2 * pad), complex)
             for k, e in enumerate(err):
                 d = (tau0[k] + e.clock_offset_s) * self.fs
                 y = fractional_delay(Y[k], d) if d else Y[k]
-                y = y[pad:pad + n]
+                y = y[pad : pad + n]
                 tau_t = tau0[k] + rate0[k] * (t - t_mid)
                 if k > 0 or tau0[k]:
                     y = y * np.exp(-2j * np.pi * self.fc * tau_t)
                 if self.receiver_noise and sefd[k] > 0:
-                    y = y + (rng_noise[k].standard_normal(n) + 1j * rng_noise[k].standard_normal(n)) \
-                        * math.sqrt(sefd[k] / 2.0)
+                    y = y + (
+                        rng_noise[k].standard_normal(n)
+                        + 1j * rng_noise[k].standard_normal(n)
+                    ) * math.sqrt(sefd[k] / 2.0)
                 if e.lo_offset_hz or e.lo_phase_rad:
-                    y = y * np.exp(1j * (2 * np.pi * e.lo_offset_hz * t + e.lo_phase_rad))
-                out[k][b0:b0 + n] = y.astype(np.complex64)
+                    y = y * np.exp(
+                        1j * (2 * np.pi * e.lo_offset_hz * t + e.lo_phase_rad)
+                    )
+                out[k][b0 : b0 + n] = y.astype(np.complex64)
 
         el = self.elevation_deg(np.array([0.0, duration_s]), lha0_deg)
         blocks = {}
         for k, s in enumerate(stations):
             blocks[s.name] = IQBlock(
-                station=s.name, data=out[k], sample_rate_sps=self.fs, center_freq_hz=self.fc,
-                meta={"sky": self.sky.name, "ra_deg": self.sky.center.ra_deg, "dec_deg": dec,
-                      "lha0_deg": lha0_deg, "sefd_jy": sefd[k],
-                      "elevation_start_deg": float(el[0]), "elevation_end_deg": float(el[1]),
-                      "lo_offset_hz": err[k].lo_offset_hz, "clock_offset_s": err[k].clock_offset_s,
-                      "seed": self.seed,
-                      "max_differential_delay_samples": max_dd})
+                station=s.name,
+                data=out[k],
+                sample_rate_sps=self.fs,
+                center_freq_hz=self.fc,
+                meta={
+                    "sky": self.sky.name,
+                    "ra_deg": self.sky.center.ra_deg,
+                    "dec_deg": dec,
+                    "lha0_deg": lha0_deg,
+                    "sefd_jy": sefd[k],
+                    "elevation_start_deg": float(el[0]),
+                    "elevation_end_deg": float(el[1]),
+                    "lo_offset_hz": err[k].lo_offset_hz,
+                    "clock_offset_s": err[k].clock_offset_s,
+                    "seed": self.seed,
+                    "max_differential_delay_samples": max_dd,
+                },
+            )
         return blocks

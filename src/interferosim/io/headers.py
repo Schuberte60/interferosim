@@ -24,12 +24,18 @@ Version 1.0.6 (2026-11-25): first version (requirement F-DAT-2).
 from __future__ import annotations
 
 import datetime as _dt
-from typing import Any, Dict, Optional
+from typing import Any
 
 from astropy.io import fits
 
-__all__ = ["SIM_KEYWORD", "OBS_KEYS", "utc_now_iso", "base_header", "add_observation",
-           "is_simulated"]
+__all__ = [
+    "OBS_KEYS",
+    "SIM_KEYWORD",
+    "add_observation",
+    "base_header",
+    "is_simulated",
+    "utc_now_iso",
+]
 
 #: Keyword that marks simulated files (as in aas6sim).
 SIM_KEYWORD = "SIMULATD"
@@ -51,7 +57,7 @@ OBS_KEYS = {
 
 def utc_now_iso() -> str:
     """Current time (UTC) in the FITS format ``YYYY-MM-DDThh:mm:ss``."""
-    return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
+    return _dt.datetime.now(_dt.UTC).strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def base_header(
@@ -62,8 +68,8 @@ def base_header(
     object_name: str = "",
     date_obs: str = "",
     simulated: bool = True,
-    history: Optional[list] = None,
-    extra: Optional[Dict[str, Any]] = None,
+    history: list | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> fits.Header:
     """Header with the origin of the data (same arguments as aas6sim).
 
@@ -71,6 +77,7 @@ def base_header(
     ``history`` adds ``HISTORY`` lines. Empty strings are left out.
     """
     from .. import __version__
+
     hdr = fits.Header()
     hdr["ORIGIN"] = ("interferosim " + __version__, "writing package")
     hdr["DATE"] = (utc_now_iso(), "time the file was written (UTC)")
@@ -87,19 +94,21 @@ def base_header(
         hdr["DATE-OBS"] = (date_obs, "start of the observation (UTC)")
     for key, value in (extra or {}).items():
         hdr[key] = value
-    for line in (history or []):
+    for line in history or []:
         hdr.add_history(line)
     return hdr
 
 
-def add_observation(hdr: fits.Header, **values: Optional[float]) -> fits.Header:
+def add_observation(hdr: fits.Header, **values: float | None) -> fits.Header:
     """Add observation parameters (keys of :data:`OBS_KEYS`); None is skipped.
 
     Unknown argument names raise a :class:`TypeError`, as in aas6sim.
     """
     unknown = set(values) - set(OBS_KEYS)
     if unknown:
-        raise TypeError("unknown observation parameter(s): " + ", ".join(sorted(unknown)))
+        raise TypeError(
+            "unknown observation parameter(s): " + ", ".join(sorted(unknown))
+        )
     for name, (key, comment) in OBS_KEYS.items():
         value = values.get(name)
         if value is not None:

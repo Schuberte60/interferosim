@@ -11,7 +11,7 @@ Version 0.3.0 (2026-10-12): first implementation.
 
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -19,11 +19,16 @@ import numpy as np
 from ..constants import HI_21CM
 from ..instrument import Antenna, Array
 
-__all__ = ["plot_beams", "plot_array"]
+__all__ = ["plot_array", "plot_beams"]
 
 
-def plot_beams(antennas: Sequence[Antenna], f_hz: float = HI_21CM, *,
-               theta_max_deg: Optional[float] = None, figsize=(12.0, 4.5)):
+def plot_beams(
+    antennas: Sequence[Antenna],
+    f_hz: float = HI_21CM,
+    *,
+    theta_max_deg: float | None = None,
+    figsize=(12.0, 4.5),
+):
     """Power patterns of ``antennas`` at ``f_hz``. Returns (fig, axes).
 
     Left: linear, right: in dB (down to -40 dB). ``theta_max_deg`` defaults
@@ -38,7 +43,7 @@ def plot_beams(antennas: Sequence[Antenna], f_hz: float = HI_21CM, *,
         p = a.beam(np.abs(th), f_hz)
         h = a.hpbw_deg(f_hz)
         lab = f"{a.name}  ({a.gain_dbi(f_hz):.1f} dBi, HPBW {h:.2f}°)"
-        line, = axes[0].plot(th, p, label=lab)
+        (line,) = axes[0].plot(th, p, label=lab)
         axes[1].plot(th, 10 * np.log10(np.maximum(p, 1e-12)), color=line.get_color())
         for ax, y in ((axes[0], 0.5), (axes[1], -3.0)):
             ax.plot([-h / 2, h / 2], [y, y], "|", color=line.get_color(), ms=10)
@@ -54,7 +59,7 @@ def plot_beams(antennas: Sequence[Antenna], f_hz: float = HI_21CM, *,
     return fig, axes
 
 
-def plot_array(array: Array, *, ax: Optional[plt.Axes] = None, labels: bool = True):
+def plot_array(array: Array, *, ax: plt.Axes | None = None, labels: bool = True):
     """Station layout (east to the right, north up) with all baselines.
     Returns (fig, ax)."""
     if ax is None:
@@ -65,21 +70,38 @@ def plot_array(array: Array, *, ax: Optional[plt.Axes] = None, labels: bool = Tr
     span = float(np.ptp(enu[:, :2], axis=0).max()) if len(enu) > 1 else 1.0
     unit, f = ("km", 1e-3) if span >= 2000 else ("m", 1.0)
     for (i, j), L in zip(array.baseline_pairs(), array.baseline_lengths_m()):
-        ax.plot(enu[[i, j], 0] * f, enu[[i, j], 1] * f, "-", color="grey", lw=1, zorder=1)
+        ax.plot(
+            enu[[i, j], 0] * f, enu[[i, j], 1] * f, "-", color="grey", lw=1, zorder=1
+        )
         if labels:
             xm, ym = enu[[i, j], 0].mean() * f, enu[[i, j], 1].mean() * f
-            ax.annotate(f"{L * f:.4g} {unit}", (xm, ym), textcoords="offset points",
-                        xytext=(0, 6), ha="center", fontsize=8, color="grey")
+            ax.annotate(
+                f"{L * f:.4g} {unit}",
+                (xm, ym),
+                textcoords="offset points",
+                xytext=(0, 6),
+                ha="center",
+                fontsize=8,
+                color="grey",
+            )
     ax.scatter(enu[:, 0] * f, enu[:, 1] * f, s=60, color="tab:blue", zorder=2)
     for s, (e, n, _) in zip(array.stations, enu):
         ant = s.antenna.name if s.antenna else "-"
-        ax.annotate(f"{s.name}\n{ant}", (e * f, n * f), textcoords="offset points",
-                    xytext=(6, -14), fontsize=8)
+        ax.annotate(
+            f"{s.name}\n{ant}",
+            (e * f, n * f),
+            textcoords="offset points",
+            xytext=(6, -14),
+            fontsize=8,
+        )
     ax.set_xlabel(f"east  [{unit}]")
     ax.set_ylabel(f"north  [{unit}]")
     ax.set_aspect("equal", adjustable="datalim")
     ax.margins(0.25)
     ax.grid(alpha=0.3)
-    ax.set_title(f"{array.name}: {len(array)} stations, site {array.site.name} "
-                 f"({array.site.lat_deg:.5f}°, {array.site.lon_deg:.5f}°)", fontsize=9.5)
+    ax.set_title(
+        f"{array.name}: {len(array)} stations, site {array.site.name} "
+        f"({array.site.lat_deg:.5f}°, {array.site.lon_deg:.5f}°)",
+        fontsize=9.5,
+    )
     return fig, ax
