@@ -6,7 +6,20 @@ strictly higher than the previous one.
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-26
+
+Release for the project submission of the course "Open Source Software
+Development for Astronomy" (University of Vienna, winter semester 2026). It
+collects the changes since 1.0.3 (versions 1.0.4 to 1.0.9, listed below):
+tests with coverage, doctests and Hypothesis; test certificates; notebook
+runs with nbval; FITS input/output; Ruff formatting and linting; type hints
+checked with ty; pre-PR routine, GitHub Actions CI and the documentation on
+GitHub Pages.
+
 ### Added
+- `CONTRIBUTING.md` (version 1.1.0): reporting issues, development
+  environment, conventions, pre-PR checks, pull requests, licence of
+  contributions. README sections "Contributing" and "Citation".
 - Pre-PR routine and continuous integration (version 1.0.9):
   `scripts/pre_pr_check.sh` and `scripts/pre_pr_check.ps1` (format, lint
   with fixes, type check, tests with doctests and coverage, notebooks,
@@ -19,6 +32,11 @@ strictly higher than the previous one.
   section "Pre-PR checks", Sphinx `installation.rst` 1.0.9.
 
 ### Changed
+- Repository (version 1.1.0): moved from `eschubi/interferosim` to
+  `Schuberte60/interferosim` (23 Nov 2026, full history); links in the
+  README, Sphinx and LaTeX documentation updated. `CITATION.cff`:
+  version 1.1.0, new repository, documentation URL. LaTeX documentation
+  1.0.8, chapter "Requirements" 0.5.0 (N-12 to N-16).
 - Type hints (version 1.0.8): all 306 functions and methods of
   `src/interferosim` have annotated parameters and return values (before:
   211). `ty check src` reports no diagnostics (ty is in the dependency group

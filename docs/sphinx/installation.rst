@@ -3,6 +3,7 @@
 .. Version 1.0.2 (2026-11-23): coverage (pytest-cov), doctests and Hypothesis in the group "test"
 .. Version 1.0.3 (2026-11-25): notebook runs with nbval
 .. Version 1.0.9 (2026-12-26): section "Pre-PR checks and continuous integration"
+.. Version 1.1.0 (2026-12-26): repository Schuberte60/interferosim
 .. 2026-11-09: activation command per Windows shell (PowerShell Activate.ps1, cmd activate.bat)
 
 Installation
@@ -18,7 +19,7 @@ needed for this:
 
 .. code-block:: text
 
-   git clone https://github.com/eschubi/interferosim
+   git clone https://github.com/Schuberte60/interferosim
    cd interferosim
    python -m venv .venv
    .\.venv\Scripts\Activate.ps1               # Windows PowerShell
