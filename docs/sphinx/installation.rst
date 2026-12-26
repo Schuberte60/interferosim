@@ -117,7 +117,7 @@ changes it makes.
 GitHub Actions runs the same checks on every pull request
 (``.github/workflows/ci.yml``): the job *Code quality* (formatting, linting,
 types, notebooks, documentation build) and the *Tests* jobs on Python 3.11,
-3.12 and 3.13 under Linux, macOS and Windows. ``main`` is protected, so a
+3.12 and 3.13 under Linux and Windows and on Python 3.13 under macOS. ``main`` is protected, so a
 pull request can only be merged when the checks pass. Every merge into
 ``main`` publishes this documentation on GitHub Pages
 (``.github/workflows/docs.yml``).

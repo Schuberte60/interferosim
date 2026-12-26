@@ -137,7 +137,7 @@ GitHub Actions runs the same checks on every pull request to `main`
 (`.github/workflows/ci.yml`): the job **Code quality** checks formatting,
 linting, types, the notebooks and the documentation build without editing
 the code, and the **Tests** jobs run the test suite on Python 3.11, 3.12
-and 3.13 under Linux, macOS and Windows. `main` is protected: a pull request
+and 3.13 under Linux and Windows and on Python 3.13 under macOS. `main` is protected: a pull request
 can only be merged when these checks have passed. Every merge into `main`
 publishes the documentation on GitHub Pages
 (`.github/workflows/docs.yml`):
