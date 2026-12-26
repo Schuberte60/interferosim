@@ -27,10 +27,15 @@ Version 0.6.0 (2026-10-31): first implementation.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 
 from ..observation.geometry import SIDEREAL_DEG_PER_S
 from ..visdata import VisData
+
+if TYPE_CHECKING:  # 1.0.8: annotation of the stream blocks only
+    from .iq import IQBlock, IQSimulator
 from .correlate import (
     Accumulator,
     FringeSolution,
@@ -56,8 +61,8 @@ class FXCorrelator:
     # ------------------------------------------------------------------
     def correct(
         self,
-        blocks: dict[str, object],
-        sim,
+        blocks: dict[str, IQBlock],
+        sim: IQSimulator,
         lha0_deg: float = 0.0,
         solutions: dict[str, FringeSolution] | None = None,
         model: bool = True,
@@ -83,8 +88,8 @@ class FXCorrelator:
 
     def search(
         self,
-        blocks: dict[str, object],
-        sim,
+        blocks: dict[str, IQBlock],
+        sim: IQSimulator,
         station: str,
         *,
         segment_s: float = 2.0,
@@ -120,8 +125,8 @@ class FXCorrelator:
     # ------------------------------------------------------------------
     def correlate(
         self,
-        blocks: dict[str, object],
-        sim,
+        blocks: dict[str, IQBlock],
+        sim: IQSimulator,
         lha0_deg: float = 0.0,
         solutions: dict[str, FringeSolution] | None = None,
         model: bool = True,

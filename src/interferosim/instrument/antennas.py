@@ -32,12 +32,15 @@ import tomllib
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 from scipy.special import j1
 
 from ..constants import C_LIGHT, HI_21CM
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = [
     "ANTENNA_TYPES",
@@ -61,7 +64,7 @@ def hpbw_from_gain_deg(gain_dbi: float) -> float:
     return math.degrees(math.sqrt(4.0 * math.pi / (GAUSS_BEAM_SOLID * g)))
 
 
-def otf_circular(u, u_cut: float) -> np.ndarray:
+def otf_circular(u: FloatArray, u_cut: float) -> np.ndarray:
     """Transfer function of a filled circular aperture (aas6sim
     ``model.otf_circular``): autocorrelation of a uniformly illuminated
     disc, 1 at u = 0 and 0 for ``|u| >= u_cut``."""
@@ -69,7 +72,7 @@ def otf_circular(u, u_cut: float) -> np.ndarray:
     return (2.0 / np.pi) * (np.arccos(q) - q * np.sqrt(np.maximum(1.0 - q**2, 0.0)))
 
 
-def _gauss_beam(theta_deg, hpbw_deg: float) -> np.ndarray:
+def _gauss_beam(theta_deg: FloatArray, hpbw_deg: float) -> np.ndarray:
     t = np.asarray(theta_deg, dtype=float)
     return np.exp(-4.0 * math.log(2.0) * (t / hpbw_deg) ** 2)
 
@@ -101,7 +104,7 @@ class Antenna(ABC):
         """Half-power beam width in degrees (default: from the gain)."""
         return hpbw_from_gain_deg(self.gain_dbi(f_hz))
 
-    def beam(self, theta_deg, f_hz: float = HI_21CM) -> np.ndarray:
+    def beam(self, theta_deg: FloatArray, f_hz: float = HI_21CM) -> np.ndarray:
         """Normalised power pattern (primary beam), 1 on the axis.
 
         ``theta_deg`` is the angle from the pointing direction. Default:
@@ -233,11 +236,11 @@ class ParabolicDish(Antenna):
         """Cut-off spatial frequency of the actual beam, d_eff / lambda."""
         return self.d_eff_m / (C_LIGHT / f_hz)
 
-    def otf(self, u, f_hz: float = HI_21CM) -> np.ndarray:
+    def otf(self, u: FloatArray, f_hz: float = HI_21CM) -> np.ndarray:
         """Transfer function of the single dish for spatial frequency u [lambda]."""
         return otf_circular(u, self.u_cut_eff(f_hz))
 
-    def beam(self, theta_deg, f_hz: float = HI_21CM) -> np.ndarray:
+    def beam(self, theta_deg: FloatArray, f_hz: float = HI_21CM) -> np.ndarray:
         x = math.pi * self.d_eff_m / (C_LIGHT / f_hz) * np.sin(np.radians(theta_deg))
         x = np.asarray(x, dtype=float)
         with np.errstate(invalid="ignore", divide="ignore"):

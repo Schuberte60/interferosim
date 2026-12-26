@@ -20,6 +20,7 @@ Version 0.2.2 (2026-10-12): plot_sky_gallery added.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -27,12 +28,16 @@ from matplotlib import colors
 
 from ..sky import SkyModel
 
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure, SubFigure
+
 __all__ = ["plot_sky_gallery", "plot_sky_map", "plot_sky_overview"]
 
 _SCALES = ("log", "linear", "asinh")
 
 
-def _norm(img: np.ndarray, scale: str, dynamic_range: float):
+def _norm(img: np.ndarray, scale: str, dynamic_range: float) -> colors.Normalize:
     vmax = float(np.nanmax(img)) if img.size else 1.0
     if vmax <= 0:
         vmax = 1.0
@@ -65,7 +70,7 @@ def plot_sky_map(
     ax: plt.Axes | None = None,
     title: str | None = None,
     colorbar: bool = True,
-):
+) -> tuple[Figure | SubFigure, Axes, np.ndarray]:
     """Render ``sky`` and show it as a map. Returns (fig, ax, image).
 
     Parameters
@@ -192,7 +197,7 @@ def plot_sky_overview(
     scale: str = "log",
     dynamic_range: float = 1e4,
     figsize: Sequence[float] = (14.0, 6.0),
-):
+) -> tuple[Figure, np.ndarray]:
     """Full field (left) and zoom (right). Returns (fig, axes).
 
     Without ``zoom_center_deg`` the zoom is centred on the brightest point
@@ -260,7 +265,7 @@ def plot_sky_gallery(
     npix: int = 256,
     log_names: Sequence[str] = (),
     panel_size: float = 4.5,
-):
+) -> tuple[Figure, np.ndarray]:
     """Several sky models side by side, one map each. Returns (fig, axes).
 
     Each map shows the whole model (automatic field of view). Models whose

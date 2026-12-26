@@ -7,7 +7,7 @@ teaching. A project of the University of Vienna.
 
 Repository: <https://github.com/eschubi/interferosim>
 
-**Status:** 1.0.7 — sky models (`interferosim.sky`, notebook
+**Status:** 1.0.8 — sky models (`interferosim.sky`, notebook
 `01_sky_models.ipynb` with a selector for all example skies),
 instrument (`interferosim.instrument`: horn, parabolic dish and Yagi,
 Ettus USRP B210 receiver, sites, stations and arrays; notebook

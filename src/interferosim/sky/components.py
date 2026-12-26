@@ -30,10 +30,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, fields
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 from scipy.special import j0, j1
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 FWHM_TO_SIGMA = 1.0 / (2.0 * np.sqrt(2.0 * np.log(2.0)))
 # exp(-GAUSS_UV * (theta*q)^2) is the visibility of a Gaussian of FWHM theta
@@ -83,7 +86,7 @@ class SkyComponent(ABC):
         """Add the component to ``out`` (shape (ny, nx), Jy per pixel)."""
 
     @abstractmethod
-    def visibility(self, u, v) -> np.ndarray:
+    def visibility(self, u: FloatArray, v: FloatArray) -> np.ndarray:
         """Analytic visibility in Jy for spatial frequencies u, v [lambda]."""
 
     # ------------------------------------------------------------------
@@ -130,12 +133,14 @@ class PointSource(SkyComponent):
     def is_point(self) -> bool:
         return True
 
-    def render(self, x_deg, y_deg, pix_deg, out) -> None:
+    def render(
+        self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float, out: np.ndarray
+    ) -> None:
         i = _nearest_index(np.asarray(x_deg, float), self.dx_deg)
         j = _nearest_index(np.asarray(y_deg, float), self.dy_deg)
         out[j, i] += self.flux_jy
 
-    def visibility(self, u, v) -> np.ndarray:
+    def visibility(self, u: FloatArray, v: FloatArray) -> np.ndarray:
         u = np.asarray(u, dtype=float)
         v = np.asarray(v, dtype=float)
         return self.flux_jy * self._phase(u, v)
@@ -173,7 +178,7 @@ class GaussianSource(SkyComponent):
     kind: ClassVar[str] = "gauss"
 
     @property
-    def fwhm_pair_deg(self):
+    def fwhm_pair_deg(self) -> tuple[float, float]:
         fx = self.fwhm_x_deg
         return fx, (self.fwhm_y_deg if self.fwhm_y_deg > 0 else fx)
 
@@ -185,7 +190,14 @@ class GaussianSource(SkyComponent):
     def extent_deg(self) -> float:
         return 2.0 * max(self.fwhm_pair_deg)
 
-    def render(self, x_deg, y_deg, pix_deg, out, chunk: int = 128) -> None:
+    def render(
+        self,
+        x_deg: np.ndarray,
+        y_deg: np.ndarray,
+        pix_deg: float,
+        out: np.ndarray,
+        chunk: int = 128,
+    ) -> None:
         # Algorithm of aas6sim 1.3.1 model.render: components smaller than
         # two pixels are put into a single pixel; otherwise the Gaussian is
         # evaluated in blocks of `chunk` rows to keep memory use small.
@@ -210,7 +222,7 @@ class GaussianSource(SkyComponent):
                 out.dtype, copy=False
             )
 
-    def visibility(self, u, v) -> np.ndarray:
+    def visibility(self, u: FloatArray, v: FloatArray) -> np.ndarray:
         u = np.asarray(u, dtype=float)
         v = np.asarray(v, dtype=float)
         if self.is_point:
@@ -257,7 +269,9 @@ class DiscSource(SkyComponent):
         p = 1.0 + self.limb * np.clip(rho, 0.0, 1.0) ** self.limb_power
         return np.where(rho <= 1.0, p, 0.0)
 
-    def render(self, x_deg, y_deg, pix_deg, out) -> None:
+    def render(
+        self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float, out: np.ndarray
+    ) -> None:
         x = np.asarray(x_deg, dtype=float)
         y = np.asarray(y_deg, dtype=float)
         r_deg = 0.5 * self.diameter_deg
@@ -280,7 +294,7 @@ class DiscSource(SkyComponent):
             img * (self.flux_jy / total)
         ).astype(out.dtype, copy=False)
 
-    def visibility(self, u, v, n_r: int = 2000) -> np.ndarray:
+    def visibility(self, u: FloatArray, v: FloatArray, n_r: int = 2000) -> np.ndarray:
         u = np.asarray(u, dtype=float)
         v = np.asarray(v, dtype=float)
         q = np.hypot(u, v)

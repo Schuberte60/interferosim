@@ -150,3 +150,13 @@ def test_deconvolver_interface_and_wiener_result():
     # Wiener: model * beam reproduces the dirty image on the measured cells -> small residual
     rw = WienerFilter(1e-6).deconvolve(dirty, beam)
     assert rw.residual.rms() < 0.05 * dirty.rms()
+
+
+# 1.0.8: reference_image with an antenna needs the frequency for the beam
+def test_reference_image_antenna_needs_freq():
+    from interferosim.instrument import ParabolicDish
+
+    like = Image(np.zeros((16, 16)), PIX, "")
+    sky = SkyModel([PointSource("p", 0.0, 0.0, 1.0)])
+    with pytest.raises(ValueError, match="freq_hz"):
+        reference_image(sky, like, antenna=ParabolicDish("d", 3.0, 0.6, 1.2))

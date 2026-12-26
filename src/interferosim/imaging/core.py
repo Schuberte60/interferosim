@@ -34,10 +34,14 @@ import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..visdata import VisData
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from typing import Any
 
 __all__ = [
     "Gridder",
@@ -233,7 +237,12 @@ class Imager:
     gridder: Gridder = field(default_factory=Gridder)
     weighting: Weighting = field(default_factory=NaturalWeighting)
 
-    def _images(self, vd: VisData, center_deg=(0.0, 0.0), average_channels=False):
+    def _images(
+        self,
+        vd: VisData,
+        center_deg: tuple[float, float] = (0.0, 0.0),
+        average_channels: bool = False,
+    ) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
         V, W, dropped = self.gridder.grid(vd, center_deg, average_channels)
         f = self.weighting.weights(W)
         img = np.fft.fftshift(np.real(np.fft.ifft2(V * f)))

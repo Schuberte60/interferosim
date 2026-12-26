@@ -13,13 +13,15 @@
 #   interferosim.io, requirement F-DAT-2).
 # Version 1.0.7 (2026-12-26): Ruff in the dependency group "dev",
 #   [tool.ruff] configuration (default rules, RUF046 ignored).
+# Version 1.0.8 (2026-12-26): ty (type checker) in the dependency group
+#   "dev"; type hints throughout src/interferosim.
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "interferosim"
-version = "1.0.7"
+version = "1.0.8"
 description = "Open-source simulator for radio interferometry with interactive teaching notebooks"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -52,6 +54,7 @@ dev = [
     "ipywidgets>=8",
     "ipykernel",
     "ruff>=0.17.8",
+    "ty>=1.5.0",
     {include-group = "test"},
 ]
 

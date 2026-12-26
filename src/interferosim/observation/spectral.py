@@ -87,8 +87,7 @@ class SpectralVisibilitySimulator:
             topocentric_frequency_hz(
                 rest,
                 self.v_center_kms,
-                sky.center.ra_deg,
-                sky.center.dec_deg,
+                *sky.center.radec_deg(),
                 obs.transit_mjd(),
                 ref.lat_deg,
                 ref.lon_deg,
@@ -124,8 +123,7 @@ class SpectralVisibilitySimulator:
         ref = obs.array.reference
         if self.doppler and ha.size:
             vc = v_lsr_correction_kms(
-                sky.center.ra_deg,
-                sky.center.dec_deg,
+                *sky.center.radec_deg(),
                 t_mjd,
                 ref.lat_deg,
                 ref.lon_deg,

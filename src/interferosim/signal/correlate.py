@@ -52,8 +52,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:  # 1.0.8: annotation of the stream blocks only (no import cycle)
+    from .iq import IQBlock, IQSimulator
 
 __all__ = [
     "Accumulator",
@@ -125,8 +129,8 @@ def cross_correlate(a: np.ndarray, b: np.ndarray, n_avg: int) -> np.ndarray:
 
 
 def measure_visibilities(
-    blocks: dict[str, object],
-    sim,
+    blocks: dict[str, IQBlock],
+    sim: IQSimulator,
     t_avg_s: float,
     lha0_deg: float = 0.0,
     correct: bool = True,
@@ -345,7 +349,7 @@ def delay_rate_search(
         surface[i] = np.abs(corr[sel])
 
     # finer in delay: quadratic interpolation around the maximum
-    ri, di = np.unravel_index(np.argmax(surface), surface.shape)
+    ri, di = (int(k) for k in np.unravel_index(np.argmax(surface), surface.shape))
     peak = float(surface[ri, di])
     bg = float(np.median(surface)) + 1e-30
     # sub-sample refinement along the delay

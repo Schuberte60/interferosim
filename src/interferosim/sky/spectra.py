@@ -28,9 +28,12 @@ from __future__ import annotations
 import math
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 C_KMS = 299_792.458
 
@@ -48,7 +51,7 @@ __all__ = [
 ]
 
 
-def radio_velocity_kms(freq_hz, rest_hz: float) -> np.ndarray:
+def radio_velocity_kms(freq_hz: FloatArray, rest_hz: float) -> np.ndarray:
     """Radio velocity v = c (f0 - f) / f0 in km/s.
 
     Examples
@@ -64,7 +67,7 @@ def radio_velocity_kms(freq_hz, rest_hz: float) -> np.ndarray:
     return C_KMS * (1.0 - np.asarray(freq_hz, dtype=float) / rest_hz)
 
 
-def frequency_from_velocity(v_kms, rest_hz: float) -> np.ndarray:
+def frequency_from_velocity(v_kms: FloatArray, rest_hz: float) -> np.ndarray:
     """Frequency of the radio velocity ``v_kms``: f = f0 (1 - v/c).
 
     Examples
@@ -79,7 +82,7 @@ def frequency_from_velocity(v_kms, rest_hz: float) -> np.ndarray:
     return rest_hz * (1.0 - np.asarray(v_kms, dtype=float) / C_KMS)
 
 
-def _gauss(v, v0, fwhm):
+def _gauss(v: FloatArray, v0: float, fwhm: float) -> np.ndarray:
     return np.exp(-4.0 * math.log(2.0) * ((v - v0) / fwhm) ** 2)
 
 
@@ -90,12 +93,13 @@ class Spectrum(ABC):
     type: str = ""
 
     @abstractmethod
-    def shape(self, freq_hz) -> np.ndarray:
+    def shape(self, freq_hz: FloatArray) -> np.ndarray:
         """Relative flux density at the (LSR-frame) frequencies ``freq_hz``."""
 
     def to_dict(self) -> dict[str, Any]:
         d = {"type": self.type}
-        d.update(asdict(self))
+        # 1.0.8: every concrete spectrum is a dataclass (cast for the type checker)
+        d.update(asdict(cast(Any, self)))
         return d
 
 
@@ -105,7 +109,7 @@ class FlatSpectrum(Spectrum):
 
     type = "flat"
 
-    def shape(self, freq_hz) -> np.ndarray:
+    def shape(self, freq_hz: FloatArray) -> np.ndarray:
         return np.ones_like(np.asarray(freq_hz, dtype=float))
 
 
@@ -117,7 +121,7 @@ class PowerLawSpectrum(Spectrum):
     ref_hz: float = 1.420405751768e9
     type = "power_law"
 
-    def shape(self, freq_hz) -> np.ndarray:
+    def shape(self, freq_hz: FloatArray) -> np.ndarray:
         return (np.asarray(freq_hz, dtype=float) / self.ref_hz) ** self.alpha
 
 
@@ -132,7 +136,7 @@ class GaussianLineSpectrum(Spectrum):
     continuum: float = 0.0
     type = "gauss_line"
 
-    def shape(self, freq_hz) -> np.ndarray:
+    def shape(self, freq_hz: FloatArray) -> np.ndarray:
         v = radio_velocity_kms(freq_hz, self.rest_hz)
         return self.continuum + _gauss(v, self.v_kms, self.fwhm_kms)
 
@@ -148,14 +152,14 @@ class AbsorptionSpectrum(Spectrum):
     ref_hz: float = 1.420405751768e9
     type = "absorption"
 
-    def tau(self, freq_hz) -> np.ndarray:
+    def tau(self, freq_hz: FloatArray) -> np.ndarray:
         v = radio_velocity_kms(freq_hz, self.rest_hz)
         t = np.zeros_like(v)
         for v0, fwhm, tau0 in self.lines:
             t = t + tau0 * _gauss(v, v0, fwhm)
         return t
 
-    def shape(self, freq_hz) -> np.ndarray:
+    def shape(self, freq_hz: FloatArray) -> np.ndarray:
         f = np.asarray(freq_hz, dtype=float)
         return (f / self.ref_hz) ** self.alpha * np.exp(-self.tau(f))
 

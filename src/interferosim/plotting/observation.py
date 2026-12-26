@@ -13,11 +13,17 @@ Version 0.5.0 (2026-10-31): first implementation.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import matplotlib.pyplot as plt
 import numpy as np
 
 from ..observation import Observation, UVCoverage
 from ..visdata import VisData
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure, SubFigure
 
 __all__ = ["plot_elevation", "plot_uv_coverage", "plot_visdata"]
 
@@ -28,7 +34,7 @@ def plot_uv_coverage(
     ax: plt.Axes | None = None,
     unit: str = "auto",
     title: str | None = None,
-):
+) -> tuple[Figure | SubFigure, Axes]:
     """uv-coverage; ``unit`` "lambda", "klambda" or "m" (auto: kilolambda
     above 10^4 wavelengths). Returns (fig, ax)."""
     if ax is None:
@@ -83,8 +89,11 @@ def plot_uv_coverage(
 
 
 def plot_elevation(
-    obs: Observation, *, ax: plt.Axes | None = None, ha_range_h=(-12.0, 12.0)
-):
+    obs: Observation,
+    *,
+    ax: plt.Axes | None = None,
+    ha_range_h: tuple[float, float] = (-12.0, 12.0),
+) -> tuple[Figure | SubFigure, Axes]:
     """Elevation over the hour angle at every station. Returns (fig, ax)."""
     if ax is None:
         fig, ax = plt.subplots(figsize=(8.0, 4.0))
@@ -115,8 +124,12 @@ def plot_elevation(
 
 
 def plot_visdata(
-    vd: VisData, *, channel: int = 0, model: VisData | None = None, figsize=(12.0, 6.0)
-):
+    vd: VisData,
+    *,
+    channel: int = 0,
+    model: VisData | None = None,
+    figsize: tuple[float, float] = (12.0, 6.0),
+) -> tuple[Figure, np.ndarray]:
     """Amplitude and phase over the hour angle per baseline; optional model
     (e.g. without noise) as line. Returns (fig, axes)."""
     fig, axes = plt.subplots(2, 1, figsize=figsize, sharex=True)

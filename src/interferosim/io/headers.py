@@ -24,9 +24,12 @@ Version 1.0.6 (2026-11-25): first version (requirement F-DAT-2).
 from __future__ import annotations
 
 import datetime as _dt
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from astropy.io import fits
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from collections.abc import Mapping
 
 __all__ = [
     "OBS_KEYS",
@@ -116,6 +119,6 @@ def add_observation(hdr: fits.Header, **values: float | None) -> fits.Header:
     return hdr
 
 
-def is_simulated(hdr) -> bool:
+def is_simulated(hdr: Mapping[str, Any]) -> bool:
     """True if the header (FITS header or dict) marks simulated data."""
     return bool(hdr.get(SIM_KEYWORD, False))

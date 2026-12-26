@@ -7,6 +7,13 @@ strictly higher than the previous one.
 ## [Unreleased]
 
 ### Changed
+- Type hints (version 1.0.8): all 306 functions and methods of
+  `src/interferosim` have annotated parameters and return values (before:
+  211). `ty check src` reports no diagnostics (ty is in the dependency group
+  `dev`). Quantities that accept a float or an array use the internal alias
+  `interferosim._typing.FloatArray`; names needed only in annotations are
+  imported under `TYPE_CHECKING`. `measure_visibilities` and
+  `FXCorrelator`: the stream blocks are typed as `dict[str, IQBlock]`.
 - Code quality (version 1.0.7): Ruff formats and lints the whole repository
   (`uv run ruff format`, `uv run ruff check`, default rules; configuration
   in `[tool.ruff]`; Ruff is in the dependency group `dev`). All files are
@@ -18,7 +25,15 @@ strictly higher than the previous one.
   NumPy version. `regrid_to_lsr`: return type `VisData` now imported for
   type checking. Tests: 164 passed; all 15 notebooks run (nbval).
 
+### Added
+- `FieldCenter.radec_deg()` (1.0.8): RA/Dec of the field centre as floats;
+  `ValueError` if they are not set (used by the simulators).
+
 ### Fixed
+- Clearer errors (1.0.8): `gha_deg` without `unix_time_s` and `lha_deg`,
+  and `reference_image` with `antenna` but without `freq_hz` now raise a
+  `ValueError` with a message instead of a `TypeError` deep inside.
+  Tests: 3 new.
 - Notebook `01_sky_models.ipynb`: the table header used an f-string with
   backslashes and nested quotes, which needs Python 3.12; the package
   supports Python 3.11 (found by Ruff).

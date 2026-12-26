@@ -44,6 +44,8 @@ from ..instrument.array import geodetic_to_ecef
 from .geometry import gmst_deg
 
 if TYPE_CHECKING:  # 1.0.7: only for the return annotation of regrid_to_lsr
+    from .._typing import FloatArray
+    from ..instrument.array import Array
     from ..visdata import VisData
 
 __all__ = [
@@ -62,7 +64,7 @@ OMEGA_EARTH = 7.2921150e-5  # rad/s
 SOLAR_MOTION = (20.0, 270.9595417, 30.0046667)
 
 
-def _unit(ra_deg, dec_deg) -> np.ndarray:
+def _unit(ra_deg: FloatArray, dec_deg: FloatArray) -> np.ndarray:
     ra, dec = np.radians(ra_deg), np.radians(dec_deg)
     return np.stack(
         [
@@ -74,7 +76,7 @@ def _unit(ra_deg, dec_deg) -> np.ndarray:
     )
 
 
-def _sun_vector_au(mjd) -> np.ndarray:
+def _sun_vector_au(mjd: FloatArray) -> np.ndarray:
     """Geocentric position of the Sun in equatorial coordinates [AU]."""
     n = np.asarray(mjd, dtype=float) - 51544.5
     L = np.radians(np.mod(280.460 + 0.9856474 * n, 360.0))
@@ -92,7 +94,7 @@ def _sun_vector_au(mjd) -> np.ndarray:
 
 
 def observer_velocity_kms(
-    mjd,
+    mjd: FloatArray,
     lat_deg: float,
     lon_deg: float,
     h_m: float = 0.0,
@@ -122,7 +124,7 @@ def observer_velocity_kms(
 def v_lsr_correction_kms(
     ra_deg: float,
     dec_deg: float,
-    mjd,
+    mjd: FloatArray,
     lat_deg: float,
     lon_deg: float,
     h_m: float = 0.0,
@@ -136,10 +138,10 @@ def v_lsr_correction_kms(
 
 def topocentric_frequency_hz(
     rest_hz: float,
-    v_lsr_kms,
+    v_lsr_kms: FloatArray,
     ra_deg: float,
     dec_deg: float,
-    mjd,
+    mjd: FloatArray,
     lat_deg: float,
     lon_deg: float,
     h_m: float = 0.0,
@@ -151,11 +153,11 @@ def topocentric_frequency_hz(
 
 
 def lsr_velocity_from_topocentric(
-    freq_hz,
+    freq_hz: FloatArray,
     rest_hz: float,
     ra_deg: float,
     dec_deg: float,
-    mjd,
+    mjd: FloatArray,
     lat_deg: float,
     lon_deg: float,
     h_m: float = 0.0,
@@ -165,7 +167,9 @@ def lsr_velocity_from_topocentric(
     return v_topo + v_lsr_correction_kms(ra_deg, dec_deg, mjd, lat_deg, lon_deg, h_m)
 
 
-def regrid_to_lsr(vd, array, rest_hz: float, v_axis_kms) -> VisData:
+def regrid_to_lsr(
+    vd: VisData, array: Array, rest_hz: float, v_axis_kms: FloatArray
+) -> VisData:
     """Doppler tracking in software: interpolate every row of ``vd``
     (topocentric channels) onto the common LSR velocity axis ``v_axis_kms``
     (radio convention, rest frequency ``rest_hz``), using the correction for
