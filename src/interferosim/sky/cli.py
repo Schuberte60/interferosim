@@ -75,7 +75,11 @@ def main(argv: list[str] | None = None) -> int:
             sky, fov_deg=args.fov, npix=args.npix, scale=args.scale
         )
     if args.out:
-        fig.savefig(args.out, dpi=150, bbox_inches="tight")
+        # 1.0.8: the plot functions may return a SubFigure; save its root figure
+        from matplotlib.figure import Figure
+
+        root = fig if isinstance(fig, Figure) else fig.figure
+        root.savefig(args.out, dpi=150, bbox_inches="tight")
         print(f"saved {args.out}")
     else:
         plt.show()

@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.optimize import curve_fit
@@ -36,6 +37,9 @@ from ..visdata import VisData
 from .geometry import direction, gmst_deg, sky_basis, uvw
 from .obs import _beam_amp
 from .sun import mjd_from_iso, sun_radec_deg
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = [
     "SolarTransitSimulator",
@@ -56,11 +60,11 @@ def sun_flux_jy(
     return 2.0 * K_BOLTZMANN * t_b_k * omega / lam**2 / JANSKY
 
 
-def _unix(mjd):
+def _unix(mjd: FloatArray) -> np.ndarray:
     return (np.asarray(mjd, dtype=float) - 40587.0) * 86400.0
 
 
-def _lha_sun_deg(mjd, lon_deg: float) -> np.ndarray:
+def _lha_sun_deg(mjd: FloatArray, lon_deg: float) -> np.ndarray:
     ra, _ = sun_radec_deg(mjd)
     return np.mod(gmst_deg(_unix(mjd)) + lon_deg - ra + 180.0, 360.0) - 180.0
 
@@ -184,7 +188,7 @@ class SolarTransitSimulator:
             baseline=cat("b").astype(int),
             vis=cat("vis"),
             weight=cat("wt"),
-            freq_hz=[freq_hz],
+            freq_hz=np.array([freq_hz], dtype=float),
             baseline_names=self.array.baseline_names(),
             header={
                 "OBJECT": "Sun",
@@ -204,7 +208,7 @@ class SolarTransitSimulator:
 
 
 # ======================================================================
-def disc_amplitude(q_lambda, s0: float, diameter_deg: float) -> np.ndarray:
+def disc_amplitude(q_lambda: FloatArray, s0: float, diameter_deg: float) -> np.ndarray:
     """``|V|`` of a uniform disc: ``s0 |2 J1(x)/x|``, x = pi theta q (q in wavelengths)."""
     x = math.pi * math.radians(diameter_deg) * np.asarray(q_lambda, dtype=float)
     with np.errstate(invalid="ignore", divide="ignore"):

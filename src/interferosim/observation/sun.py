@@ -14,8 +14,12 @@ Version 0.5.0 (2026-10-31): first implementation.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = ["mjd_from_iso", "sun_radec_deg"]
 
@@ -29,7 +33,7 @@ def mjd_from_iso(text: str) -> float:
     return dt.timestamp() / 86400.0 + 40587.0
 
 
-def sun_radec_deg(mjd) -> tuple[np.ndarray, np.ndarray]:
+def sun_radec_deg(mjd: FloatArray) -> tuple[np.ndarray, np.ndarray]:
     """(RA, Dec) of the Sun in degrees (J2000-ish, apparent, low precision)."""
     n = np.asarray(mjd, dtype=float) - 51544.5  # days from J2000.0
     L = np.radians(np.mod(280.460 + 0.9856474 * n, 360.0))

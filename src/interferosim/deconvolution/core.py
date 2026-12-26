@@ -38,10 +38,15 @@ import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..imaging import Image
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from ..instrument.antennas import Antenna
+    from ..sky.models import SkyModel
 
 __all__ = [
     "CleanBeam",
@@ -348,11 +353,11 @@ class WienerFilter(Deconvolver):
 
 # ======================================================================
 def reference_image(
-    sky,
+    sky: SkyModel,
     like: Image,
     center_deg: tuple[float, float] = (0.0, 0.0),
     clean_beam: CleanBeam | None = None,
-    antenna=None,
+    antenna: Antenna | None = None,
     freq_hz: float | None = None,
 ) -> Image:
     """Sky model rendered on the grid of ``like`` (image centre at the offset
@@ -363,7 +368,10 @@ def reference_image(
     a = like.axis_arcsec() / 3600.0
     x, y = a + center_deg[0], a + center_deg[1]
     pix = like.pix_arcsec / 3600.0
-    if antenna is None:
+    if antenna is not None and freq_hz is None:
+        # 1.0.8: clear message instead of a TypeError inside Antenna.beam
+        raise ValueError("reference_image: freq_hz is needed together with antenna")
+    if antenna is None or freq_hz is None:
         data = np.asarray(sky.render(x, y, pix), dtype=float)
     else:
         data = np.zeros((a.size, a.size))

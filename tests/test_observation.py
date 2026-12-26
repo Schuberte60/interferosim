@@ -315,3 +315,17 @@ def test_azimuth_elevation_parallactic_and_precession():
     assert (float(ra) - 83.633) * np.cos(np.radians(22.0)) == pytest.approx(
         0.374, abs=0.005
     )
+
+
+# 1.0.8: clear error messages for missing inputs (type hints for ty)
+def test_gha_deg_needs_time_or_hour_angle():
+    from interferosim.observation import gha_deg
+
+    with pytest.raises(ValueError, match="unix_time_s or lha_deg"):
+        gha_deg(83.6)
+
+
+def test_field_center_radec_deg():
+    assert FieldCenter("M1", 83.6331, 22.0145).radec_deg() == (83.6331, 22.0145)
+    with pytest.raises(ValueError, match="field centre"):
+        FieldCenter("empty").radec_deg()

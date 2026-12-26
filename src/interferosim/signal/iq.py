@@ -49,6 +49,7 @@ import json
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -64,6 +65,9 @@ from ..observation.geometry import (
 )
 from ..sky import SkyModel
 from .correlate import fractional_delay
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = ["IQBlock", "IQSimulator", "StationErrors", "quantize"]
 
@@ -174,7 +178,7 @@ def quantize(x: np.ndarray, bits: int, rms_fraction: float | None = None) -> np.
     else:
         step = rms / (rms_fraction * full)
 
-    def q(v):
+    def q(v: np.ndarray) -> np.ndarray:
         # mid-rise quantiser: levels (k + 1/2) step, k = -full .. full-1
         return (np.clip(np.floor(v / step), -full, full - 1) + 0.5) * step
 
@@ -218,9 +222,10 @@ class IQSimulator:
             raise ValueError("the sky model needs a field centre with RA/Dec")
         self.sky = sky
         self.array = array
-        self.receiver = receiver or array.receiver
-        if self.receiver is None:
+        receiver = receiver or array.receiver
+        if receiver is None:
             raise ValueError("no receiver: pass one or use an array with a receiver")
+        self.receiver: Receiver = receiver  # 1.0.8: never None from here on
         self.fs = float(sample_rate_sps or self.receiver.sample_rate_sps)
         self.fc = float(
             center_freq_hz or self.receiver.center_freq_hz or 1.420405751768e9
@@ -237,41 +242,43 @@ class IQSimulator:
         return C_LIGHT / self.fc
 
     # ------------------------------------------------------------------
-    def gha_deg(self, t_s, lha0_deg: float = 0.0) -> np.ndarray:
+    def gha_deg(self, t_s: FloatArray, lha0_deg: float = 0.0) -> np.ndarray:
         """Greenwich hour angle at time ``t_s`` after the start, for the
         local hour angle ``lha0_deg`` at the reference station at t = 0."""
         ref = self.array.reference
         return gha_deg(
-            self.sky.center.ra_deg,
+            self.sky.center.radec_deg()[0],
             lha_deg=lha0_deg + SIDEREAL_DEG_PER_S * np.asarray(t_s, dtype=float),
             lon_deg=ref.lon_deg,
         )
 
-    def uvw(self, t_s, lha0_deg: float = 0.0) -> np.ndarray:
+    def uvw(self, t_s: FloatArray, lha0_deg: float = 0.0) -> np.ndarray:
         """(u, v, w) of all baselines, shape (n_baselines, n_t, 3)."""
         g = self.gha_deg(t_s, lha0_deg)
         return np.stack(
             [
-                uvw(b, self.sky.center.dec_deg, g, self.wavelength_m)
+                uvw(b, self.sky.center.radec_deg()[1], g, self.wavelength_m)
                 for b in self.array.baselines()
             ]
         )
 
     def phase_centre_delay_s(
-        self, station: int, t_s, lha0_deg: float = 0.0
+        self, station: int, t_s: FloatArray, lha0_deg: float = 0.0
     ) -> np.ndarray:
         """Geometric delay of the phase centre for station ``station``
         relative to the reference, at times ``t_s``."""
         r = [s.ecef_m() for s in self.array.stations]
         g = self.gha_deg(t_s, lha0_deg)
-        return geometric_delay(r[station] - r[0], direction(self.sky.center.dec_deg, g))
+        return geometric_delay(
+            r[station] - r[0], direction(self.sky.center.radec_deg()[1], g)
+        )
 
-    def elevation_deg(self, t_s, lha0_deg: float = 0.0) -> np.ndarray:
+    def elevation_deg(self, t_s: FloatArray, lha0_deg: float = 0.0) -> np.ndarray:
         """Elevation of the phase centre at the reference station."""
         ref = self.array.reference
         g = self.gha_deg(t_s, lha0_deg)
         return elevation_deg(
-            direction(self.sky.center.dec_deg, g), ref.lat_deg, ref.lon_deg
+            direction(self.sky.center.radec_deg()[1], g), ref.lat_deg, ref.lon_deg
         )
 
     def _beam_amplitudes(self) -> np.ndarray:
@@ -285,7 +292,9 @@ class IQSimulator:
                 out[k, c_i] = math.sqrt(max(float(st.antenna.beam(th, self.fc)), 0.0))
         return out
 
-    def expected_visibility(self, i: int, j: int, u, v) -> np.ndarray:
+    def expected_visibility(
+        self, i: int, j: int, u: FloatArray, v: FloatArray
+    ) -> np.ndarray:
         """Expectation of <x_i x_j*> after delay correction and fringe
         stopping: sum_c sqrt(P_i P_j) V_c(u, v) (primary beam at the centre of
         each component)."""
@@ -308,9 +317,8 @@ class IQSimulator:
         st = self.array.stations
         tot = []
         for k in (i, j):
-            sefd = (
-                self.receiver.sefd_jy(st[k].antenna, self.fc) if st[k].antenna else 0.0
-            )
+            ant = st[k].antenna  # 1.0.8: local name, so the type checker sees the check
+            sefd = self.receiver.sefd_jy(ant, self.fc) if ant else 0.0
             tot.append(
                 sefd * self.receiver_noise
                 + self.station_sky_power_jy(k) * self.sky_signal
@@ -340,7 +348,7 @@ class IQSimulator:
         n_st = len(stations)
         r = np.array([s.ecef_m() for s in stations])
         bvec = r - r[0]
-        dec = self.sky.center.dec_deg
+        dec = self.sky.center.radec_deg()[1]
         rec = self.receiver
         sefd = [rec.sefd_jy(s.antenna, self.fc) if s.antenna else 0.0 for s in stations]
         amp = self._beam_amplitudes()  # (n_st, n_comp)

@@ -12,12 +12,17 @@ Version 0.3.0 (2026-10-12): first implementation.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from ..constants import HI_21CM
 from ..instrument import Antenna, Array
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure, SubFigure
 
 __all__ = ["plot_array", "plot_beams"]
 
@@ -27,8 +32,8 @@ def plot_beams(
     f_hz: float = HI_21CM,
     *,
     theta_max_deg: float | None = None,
-    figsize=(12.0, 4.5),
-):
+    figsize: tuple[float, float] = (12.0, 4.5),
+) -> tuple[Figure, np.ndarray]:
     """Power patterns of ``antennas`` at ``f_hz``. Returns (fig, axes).
 
     Left: linear, right: in dB (down to -40 dB). ``theta_max_deg`` defaults
@@ -59,7 +64,9 @@ def plot_beams(
     return fig, axes
 
 
-def plot_array(array: Array, *, ax: plt.Axes | None = None, labels: bool = True):
+def plot_array(
+    array: Array, *, ax: plt.Axes | None = None, labels: bool = True
+) -> tuple[Figure | SubFigure, Axes]:
     """Station layout (east to the right, north up) with all baselines.
     Returns (fig, ax)."""
     if ax is None:

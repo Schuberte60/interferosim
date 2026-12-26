@@ -16,6 +16,6 @@ plotting       reusable plot functions
 widgets        ipywidgets front end
 """
 
-__version__ = "1.0.7"
+__version__ = "1.0.8"
 
 __all__ = ["__version__"]

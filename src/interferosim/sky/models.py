@@ -38,12 +38,19 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from .components import GaussianSource, PointSource, SkyComponent, component_from_dict
 from .spectra import Spectrum, spectrum_from_dict
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from collections.abc import Iterator
+
+    from numpy.typing import DTypeLike
+
+    from .._typing import FloatArray
 
 __all__ = ["AM", "AS", "FieldCenter", "SkyModel"]
 
@@ -61,6 +68,24 @@ class FieldCenter:
 
     def to_dict(self) -> dict[str, Any]:
         return {"label": self.label, "ra_deg": self.ra_deg, "dec_deg": self.dec_deg}
+
+    def radec_deg(self) -> tuple[float, float]:
+        """(RA, Dec) of the field centre in degrees.
+
+        Raises
+        ------
+        ValueError
+            If RA or Dec is not set (same message as the checks in the
+            simulators).
+
+        >>> FieldCenter("M1", 83.6331, 22.0145).radec_deg()
+        (83.6331, 22.0145)
+        """
+        # 1.0.8: one place that turns the optional coordinates into floats
+        # (needed by the type checker; behaviour as before)
+        if self.ra_deg is None or self.dec_deg is None:
+            raise ValueError("the sky model needs a field centre with RA/Dec")
+        return float(self.ra_deg), float(self.dec_deg)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any] | None) -> FieldCenter:
@@ -96,7 +121,7 @@ class SkyModel:
     def __len__(self) -> int:
         return len(self.components)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[SkyComponent]:
         return iter(self.components)
 
     def __getitem__(self, name: str) -> SkyComponent:
@@ -147,7 +172,7 @@ class SkyModel:
         pix_deg: float | None = None,
         npix: int = 512,
         center_deg: tuple[float, float] | None = None,
-    ):
+    ) -> tuple[np.ndarray, np.ndarray, float]:
         """Pixel axes (x_deg, y_deg) and pixel size of a square map.
 
         ``fov_deg`` defaults to :meth:`extent_deg`; ``pix_deg`` to fov/npix.
@@ -166,7 +191,11 @@ class SkyModel:
     # ------------------------------------------------------------------
     # products
     def render(
-        self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float, dtype=np.float32
+        self,
+        x_deg: np.ndarray,
+        y_deg: np.ndarray,
+        pix_deg: float,
+        dtype: DTypeLike = np.float32,
     ) -> np.ndarray:
         """Image in Jy per pixel on the axes x_deg (east), y_deg (north)."""
         img = np.zeros((np.size(y_deg), np.size(x_deg)), dtype=dtype)
@@ -180,12 +209,12 @@ class SkyModel:
         pix_deg: float | None = None,
         npix: int = 512,
         center_deg: tuple[float, float] | None = None,
-    ):
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
         """Convenience: returns (image, x_deg, y_deg, pix_deg)."""
         x, y, pix = self.grid(fov_deg, pix_deg, npix, center_deg)
         return self.render(x, y, pix), x, y, pix
 
-    def visibility(self, u, v) -> np.ndarray:
+    def visibility(self, u: FloatArray, v: FloatArray) -> np.ndarray:
         """Sum of the analytic component visibilities in Jy."""
         u = np.asarray(u, dtype=float)
         v = np.asarray(v, dtype=float)
@@ -202,7 +231,7 @@ class SkyModel:
         self.spectra[name] = spectrum
         return self
 
-    def flux_at(self, component: str | SkyComponent, freq_hz) -> np.ndarray:
+    def flux_at(self, component: str | SkyComponent, freq_hz: FloatArray) -> np.ndarray:
         """Flux density [Jy] of a component at the LSR-frame frequencies."""
         c = self[component] if isinstance(component, str) else component
         sp = self.spectra.get(c.name)
@@ -222,7 +251,7 @@ class SkyModel:
             name=f"{self.name}@{freq_hz / 1e6:.4f}MHz",
         )
 
-    def spectrum_jy(self, freq_hz) -> np.ndarray:
+    def spectrum_jy(self, freq_hz: FloatArray) -> np.ndarray:
         """Total flux density over frequency (single dish without beam)."""
         f = np.asarray(freq_hz, dtype=float)
         return (
@@ -231,7 +260,9 @@ class SkyModel:
             else np.zeros_like(f)
         )
 
-    def visibility_spectrum(self, u, v, freq_hz, ref_hz: float) -> np.ndarray:
+    def visibility_spectrum(
+        self, u: FloatArray, v: FloatArray, freq_hz: FloatArray, ref_hz: float
+    ) -> np.ndarray:
         """Visibilities [Jy] over frequency: u, v in wavelengths at ``ref_hz``
         (shape (n,)), result shape (n, n_freq); every channel at its own
         spatial frequency (u f/f_ref) and with the spectra of the components."""

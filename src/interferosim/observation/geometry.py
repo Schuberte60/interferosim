@@ -53,10 +53,14 @@ Version 1.0.4 (2026-11-23): executable docstring examples (doctests).
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..constants import C_LIGHT, OMEGA_SIDEREAL
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = [
     "SIDEREAL_DEG_PER_S",
@@ -77,7 +81,7 @@ __all__ = [
 SIDEREAL_DEG_PER_S = math.degrees(OMEGA_SIDEREAL)  # 0.004178 deg/s
 
 
-def gmst_deg(unix_time_s) -> np.ndarray:
+def gmst_deg(unix_time_s: FloatArray) -> np.ndarray:
     """Greenwich mean sidereal time in degrees for UTC given as unix time.
 
     Examples
@@ -93,7 +97,13 @@ def gmst_deg(unix_time_s) -> np.ndarray:
     return np.mod(280.46061837 + 360.98564736629 * d, 360.0)
 
 
-def gha_deg(ra_deg: float, unix_time_s=None, *, lha_deg=None, lon_deg: float = 0.0):
+def gha_deg(
+    ra_deg: float,
+    unix_time_s: FloatArray | None = None,
+    *,
+    lha_deg: FloatArray | None = None,
+    lon_deg: float = 0.0,
+) -> np.ndarray:
     """Greenwich hour angle of a source.
 
     Either from UTC (``unix_time_s``) or from the local hour angle
@@ -102,10 +112,15 @@ def gha_deg(ra_deg: float, unix_time_s=None, *, lha_deg=None, lon_deg: float = 0
     """
     if lha_deg is not None:
         return np.mod(np.asarray(lha_deg, dtype=float) - lon_deg, 360.0)
+    if unix_time_s is None:
+        # 1.0.8: clear message instead of a TypeError inside gmst_deg
+        raise ValueError("gha_deg: give unix_time_s or lha_deg")
     return np.mod(gmst_deg(unix_time_s) - ra_deg, 360.0)
 
 
-def sky_basis(dec_deg: float, gha) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def sky_basis(
+    dec_deg: float, gha: FloatArray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Unit vectors (s0, e_E, e_N) in ECEF for declination ``dec_deg`` and
     Greenwich hour angle ``gha`` (degrees, scalar or array of length n).
     Returns arrays of shape (3,) or (n, 3)."""
@@ -123,7 +138,7 @@ def sky_basis(dec_deg: float, gha) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def direction(
-    dec_deg: float, gha, l_rad: float = 0.0, m_rad: float = 0.0
+    dec_deg: float, gha: FloatArray, l_rad: float = 0.0, m_rad: float = 0.0
 ) -> np.ndarray:
     """Unit vector towards a source at the offset (l, m) [rad] (east,
     north) from the phase centre (dec_deg, gha)."""
@@ -132,13 +147,17 @@ def direction(
     return n_ * s0 + l_rad * e_e + m_rad * e_n
 
 
-def geometric_delay(baseline_ecef_m, s) -> np.ndarray:
+def geometric_delay(baseline_ecef_m: FloatArray, s: FloatArray) -> np.ndarray:
     """Geometric delay tau = -(B . s) / c in seconds (s: unit vector(s))."""
     return -np.asarray(s) @ np.asarray(baseline_ecef_m, dtype=float) / C_LIGHT
 
 
 def delay_rate(
-    baseline_ecef_m, dec_deg: float, gha, l_rad: float = 0.0, m_rad: float = 0.0
+    baseline_ecef_m: FloatArray,
+    dec_deg: float,
+    gha: FloatArray,
+    l_rad: float = 0.0,
+    m_rad: float = 0.0,
 ) -> np.ndarray:
     """Time derivative d tau / dt (s/s) from the Earth's rotation."""
     eps = 1e-3  # degrees of GHA
@@ -148,7 +167,9 @@ def delay_rate(
     return (t1 - t0) / (2 * eps / SIDEREAL_DEG_PER_S)
 
 
-def uvw(baseline_ecef_m, dec_deg: float, gha, wavelength_m: float) -> np.ndarray:
+def uvw(
+    baseline_ecef_m: FloatArray, dec_deg: float, gha: FloatArray, wavelength_m: float
+) -> np.ndarray:
     """(u, v, w) of a baseline in wavelengths, shape (3,) or (n, 3).
 
     Examples
@@ -165,7 +186,7 @@ def uvw(baseline_ecef_m, dec_deg: float, gha, wavelength_m: float) -> np.ndarray
     return np.stack([e_e @ b, e_n @ b, s0 @ b], axis=-1) / wavelength_m
 
 
-def elevation_deg(s, lat_deg: float, lon_deg: float) -> np.ndarray:
+def elevation_deg(s: FloatArray, lat_deg: float, lon_deg: float) -> np.ndarray:
     """Elevation of the direction ``s`` (ECEF unit vector(s)) at a site."""
     p, l = math.radians(lat_deg), math.radians(lon_deg)
     up = np.array([math.cos(p) * math.cos(l), math.cos(p) * math.sin(l), math.sin(p)])
@@ -173,13 +194,13 @@ def elevation_deg(s, lat_deg: float, lon_deg: float) -> np.ndarray:
 
 
 # -- added in 0.9.4 (theory notebook E) -----------------------------------------
-def lst_deg(unix_time_s, lon_deg: float) -> np.ndarray:
+def lst_deg(unix_time_s: FloatArray, lon_deg: float) -> np.ndarray:
     """Local (mean) sidereal time in degrees: GMST + east longitude."""
     return np.mod(gmst_deg(unix_time_s) + lon_deg, 360.0)
 
 
 def azimuth_elevation_deg(
-    s, lat_deg: float, lon_deg: float
+    s: FloatArray, lat_deg: float, lon_deg: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """(azimuth, elevation) in degrees of the ECEF unit vector(s) ``s`` at a
     site; azimuth from north through east, 0..360."""
@@ -196,7 +217,9 @@ def azimuth_elevation_deg(
     )
 
 
-def parallactic_angle_deg(ha_deg, dec_deg: float, lat_deg: float) -> np.ndarray:
+def parallactic_angle_deg(
+    ha_deg: FloatArray, dec_deg: float, lat_deg: float
+) -> np.ndarray:
     """Parallactic angle q in degrees (positive west of the meridian):
     q = atan2(sin H, tan(phi) cos(delta) - sin(delta) cos H)."""
     h = np.radians(np.asarray(ha_deg, dtype=float))
@@ -206,7 +229,9 @@ def parallactic_angle_deg(ha_deg, dec_deg: float, lat_deg: float) -> np.ndarray:
     )
 
 
-def precess_deg(ra_deg, dec_deg, mjd) -> tuple[np.ndarray, np.ndarray]:
+def precess_deg(
+    ra_deg: FloatArray, dec_deg: FloatArray, mjd: FloatArray
+) -> tuple[np.ndarray, np.ndarray]:
     """Precess J2000 coordinates to the mean equator and equinox of ``mjd``
     (IAU 1976: zeta, z, theta as cubic polynomials in Julian centuries)."""
     t = (np.asarray(mjd, dtype=float) - 51544.5) / 36525.0

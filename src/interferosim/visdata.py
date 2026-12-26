@@ -60,7 +60,7 @@ class VisData:
     baseline_names: list[str] = field(default_factory=lambda: ["A-B"])
     header: dict[str, Any] = field(default_factory=dict)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.vis = np.asarray(self.vis, dtype=complex)
         if self.vis.ndim == 1:
             self.vis = self.vis[:, None]
@@ -257,7 +257,7 @@ class VisData:
             baseline=np.concatenate(cols["b"]),
             vis=np.concatenate(cols["vis"]),
             weight=np.concatenate(cols["wt"]),
-            freq_hz=[freq_hz],
+            freq_hz=np.array([freq_hz], dtype=float),
             baseline_names=names,
             header=dict(header or {}, SIMULATD=True, ORIGIN="interferosim.signal"),
         )

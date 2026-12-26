@@ -15,12 +15,19 @@ Version 0.7.0 (2026-10-31): first implementation.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 from ..imaging import Image
 from ..sky import SkyModel
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from matplotlib.axes import Axes
+    from matplotlib.figure import Figure, SubFigure
+
+    from ..deconvolution.core import DeconvResult
 
 __all__ = ["plot_clean_history", "plot_image", "sky_marks"]
 
@@ -54,7 +61,7 @@ def plot_image(
     colorbar: bool = True,
     title: str | None = None,
     labels: bool = False,
-):
+) -> tuple[Figure | SubFigure, Axes]:
     """Show ``img``; ``zoom_arcsec`` is the half width of the shown region.
     Returns (fig, ax)."""
     if ax is None:
@@ -97,12 +104,12 @@ def plot_image(
 
 
 def plot_clean_history(
-    result,
+    result: DeconvResult,
     *,
     ax: plt.Axes | None = None,
     label: str | None = None,
     title: str | None = None,
-):
+) -> tuple[Figure | SubFigure, Axes, Axes]:
     """Residual peak (left axis, log) and cumulative CLEAN flux (right axis)
     against the iteration of a :class:`~interferosim.deconvolution.DeconvResult`.
     Returns (fig, ax, ax_right)."""
@@ -114,6 +121,7 @@ def plot_clean_history(
     it = np.arange(1, len(h.get("peak", [])) + 1)
     ax.semilogy(it, h["peak"], color="C0", label=label or "residual peak")
     thr = result.meta.get("threshold_jy", 0.0)
+    thr = float(thr) if isinstance(thr, (int, float)) else 0.0  # 1.0.8: meta is untyped
     if thr:
         ax.axhline(thr, color="C0", ls=":", lw=1.0)
     ax.set_xlabel("iteration")

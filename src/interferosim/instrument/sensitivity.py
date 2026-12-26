@@ -36,10 +36,14 @@ Version 1.0.4 (2026-11-23): executable docstring examples (doctests).
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..constants import JANSKY, K_BOLTZMANN
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = [
     "antenna_temperature_k",
@@ -55,14 +59,16 @@ __all__ = [
 ]
 
 
-def antenna_temperature_k(flux_jy, a_eff_m2: float):
+def antenna_temperature_k(flux_jy: FloatArray, a_eff_m2: float) -> np.ndarray:
     """Antenna temperature [K] of a source of flux density ``flux_jy`` (one
     polarisation of an unpolarised source: S/2 per polarisation is the usual
     convention; here the full S as in the rest of the package)."""
     return np.asarray(flux_jy, dtype=float) * JANSKY * a_eff_m2 / (2.0 * K_BOLTZMANN)
 
 
-def radiometer_sigma_k(t_sys_k: float, bandwidth_hz: float, t_s):
+def radiometer_sigma_k(
+    t_sys_k: float, bandwidth_hz: float, t_s: FloatArray
+) -> np.ndarray:
     """Radiometer equation: rms of the measured system temperature.
 
     Examples
@@ -79,11 +85,11 @@ def visibility_sigma_jy(
     sefd_1: float,
     sefd_2: float,
     bandwidth_hz: float,
-    t_s,
+    t_s: FloatArray,
     s_1: float = 0.0,
     s_2: float = 0.0,
     eta_q: float = 1.0,
-):
+) -> np.ndarray:
     """Noise of the real (and of the imaginary) part of one visibility [Jy].
 
     Examples
@@ -104,7 +110,7 @@ def visibility_sigma_jy(
 
 
 def integration_time_s(
-    v_jy,
+    v_jy: FloatArray,
     snr: float,
     sefd_1: float,
     sefd_2: float,
@@ -112,7 +118,7 @@ def integration_time_s(
     eta_q: float = 1.0,
     s_1: float = 0.0,
     s_2: float = 0.0,
-):
+) -> np.ndarray:
     """Time for ``|V|`` / sigma = ``snr`` (sigma of the real part, see
     :func:`visibility_sigma_jy`)."""
     v = np.asarray(v_jy, dtype=float)
@@ -134,7 +140,7 @@ def image_noise_jy(
     ) / math.sqrt(n_baselines)
 
 
-def coherence_factor(sigma_phi_rad):
+def coherence_factor(sigma_phi_rad: FloatArray) -> np.ndarray:
     """Amplitude kept by a coherent average over a Gaussian phase scatter.
 
     Examples
@@ -147,7 +153,9 @@ def coherence_factor(sigma_phi_rad):
     return np.exp(-0.5 * np.asarray(sigma_phi_rad, dtype=float) ** 2)
 
 
-def phase_rms_white_fm_rad(freq_hz: float, sigma_y1: float, t_s, n_clocks: int = 2):
+def phase_rms_white_fm_rad(
+    freq_hz: float, sigma_y1: float, t_s: FloatArray, n_clocks: int = 2
+) -> np.ndarray:
     """Phase rms after ``t_s`` between ``n_clocks`` independent clocks (2:
     two stations) with white FM noise sigma_y(tau) = sigma_y1 / sqrt(tau):
     sigma_phi = 2 pi f sigma_y1 sqrt(n t)."""
@@ -168,7 +176,7 @@ def coherence_time_s(
     return (phase_rms_rad / (2.0 * math.pi * freq_hz * sigma_y1)) ** 2 / n_clocks
 
 
-def random_walk_coherence(sigma_phi_rad):
+def random_walk_coherence(sigma_phi_rad: FloatArray) -> np.ndarray:
     """Expected value of (1/T) int_0^T exp(i (phi(t) - phi(T/2))) dt for a phase
     random walk whose variance grows to sigma_phi^2 over the interval T:
     4 (1 - exp(-s^2/4)) / s^2. (The magnitude of a single average with the
@@ -182,7 +190,7 @@ def random_walk_coherence(sigma_phi_rad):
         )
 
 
-def incoherent_snr(snr_segment, n_segments):
+def incoherent_snr(snr_segment: FloatArray, n_segments: FloatArray) -> np.ndarray:
     """Detection S/N when ``|V|^2`` is averaged over ``n_segments`` segments of
     S/N ``snr_segment`` each (``|V|`` / sigma of the real part): signal ``|V|^2``,
     scatter of ``|V + noise|^2`` = 2 sigma sqrt(``|V|^2`` + sigma^2), hence

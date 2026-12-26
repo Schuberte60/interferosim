@@ -25,9 +25,13 @@ Version 1.0.4 (2026-11-23): executable docstring examples (doctests).
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.stats import norm
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from .._typing import FloatArray
 
 __all__ = [
     "OPTIMUM_STEP",
@@ -115,7 +119,7 @@ def quantization_efficiency(bits: int, step_sigma: float | None = None) -> float
     return float(num / den)
 
 
-def van_vleck_1bit(rho_q) -> np.ndarray:
+def van_vleck_1bit(rho_q: FloatArray) -> np.ndarray:
     """True correlation coefficient from the correlation of 1-bit (sign)
     data: rho = sin(pi rho_q / 2) (Van Vleck, arcsine law).
 

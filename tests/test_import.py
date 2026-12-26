@@ -18,7 +18,7 @@ SUBPACKAGES = [
 def test_version():
     import interferosim
 
-    assert interferosim.__version__ == "1.0.7"
+    assert interferosim.__version__ == "1.0.8"
 
 
 @pytest.mark.parametrize("name", SUBPACKAGES)

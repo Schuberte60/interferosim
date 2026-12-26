@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -42,6 +43,12 @@ from .geometry import (
     uvw,
 )
 from .sun import mjd_from_iso
+
+if TYPE_CHECKING:  # 1.0.8: names used in type annotations only
+    from typing import Any
+
+    from .._typing import FloatArray
+    from ..instrument.antennas import Antenna
 
 __all__ = ["Observation", "TransitSimulator", "UVCoverage", "VisibilitySimulator"]
 
@@ -64,7 +71,7 @@ class Observation:
     name: str = ""
 
     @classmethod
-    def from_sky(cls, sky: SkyModel, array: Array, **kw) -> Observation:
+    def from_sky(cls, sky: SkyModel, array: Array, **kw: Any) -> Observation:
         if sky.center.ra_deg is None or sky.center.dec_deg is None:
             raise ValueError("the sky model needs a field centre with RA/Dec")
         return cls(
@@ -99,34 +106,34 @@ class Observation:
     def times_mjd(self) -> np.ndarray:
         return self.transit_mjd() + self.hour_angles() / 360.0 * SOLAR_PER_SIDEREAL
 
-    def gha_deg(self, ha_deg=None) -> np.ndarray:
+    def gha_deg(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         h = self.hour_angles() if ha_deg is None else np.asarray(ha_deg, dtype=float)
         return np.mod(h - self.array.reference.lon_deg, 360.0)
 
-    def elevation_deg(self, ha_deg=None) -> np.ndarray:
+    def elevation_deg(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         """Elevation of the source at every station, shape (n_st, n_t)."""
         s = direction(self.dec_deg, self.gha_deg(ha_deg))
         return np.array(
             [elevation_deg(s, st.lat_deg, st.lon_deg) for st in self.array.stations]
         )
 
-    def visible(self, ha_deg=None) -> np.ndarray:
+    def visible(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         """True where the source is above ``min_elev_deg`` at all stations."""
         return np.all(self.elevation_deg(ha_deg) >= self.min_elev_deg, axis=0)
 
-    def uvw(self, ha_deg=None) -> np.ndarray:
+    def uvw(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         """(u, v, w) of all baselines, shape (n_bl, n_t, 3), in wavelengths."""
         g = self.gha_deg(ha_deg)
         return np.stack(
             [uvw(b, self.dec_deg, g, self.wavelength_m) for b in self.array.baselines()]
         )
 
-    def delay_s(self, ha_deg=None) -> np.ndarray:
+    def delay_s(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         """Geometric delay of the phase centre, shape (n_bl, n_t)."""
         s = direction(self.dec_deg, self.gha_deg(ha_deg))
         return np.stack([geometric_delay(b, s) for b in self.array.baselines()])
 
-    def fringe_rate_hz(self, ha_deg=None) -> np.ndarray:
+    def fringe_rate_hz(self, ha_deg: FloatArray | None = None) -> np.ndarray:
         """Natural fringe rate f_c d tau / dt, shape (n_bl, n_t)."""
         g = self.gha_deg(ha_deg)
         return np.stack(
@@ -176,7 +183,9 @@ class UVCoverage:
 
 
 # ======================================================================
-def _beam_amp(antenna, theta_deg, f_hz):
+def _beam_amp(
+    antenna: Antenna | None, theta_deg: FloatArray, f_hz: float
+) -> np.ndarray:
     if antenna is None:
         return np.ones_like(np.asarray(theta_deg, dtype=float))
     return np.sqrt(
@@ -265,7 +274,7 @@ class VisibilitySimulator:
             baseline=cat("b").astype(int),
             vis=cat("vis"),
             weight=cat("wt"),
-            freq_hz=[f],
+            freq_hz=np.array([f], dtype=float),
             baseline_names=obs.array.baseline_names(),
             header={
                 "OBJECT": obs.name or sky.name,
@@ -385,7 +394,7 @@ class TransitSimulator:
             baseline=cat("b").astype(int),
             vis=cat("vis"),
             weight=cat("wt"),
-            freq_hz=[freq_hz],
+            freq_hz=np.array([freq_hz], dtype=float),
             baseline_names=self.array.baseline_names(),
             header={
                 "OBJECT": sky.center.label or sky.name,
