@@ -5,9 +5,11 @@ An open-source simulator for radio interferometry — from a two-element
 system up to small arrays — with interactive Jupyter notebooks for
 teaching. A project of the University of Vienna.
 
-Repository: <https://github.com/eschubi/interferosim>
+Repository: <https://github.com/Schuberte60/interferosim>
+(until 23 Nov 2026: <https://github.com/eschubi/interferosim>) ·
+Documentation: <https://schuberte60.github.io/interferosim/>
 
-**Status:** 1.0.9 — sky models (`interferosim.sky`, notebook
+**Status:** 1.1.0 — sky models (`interferosim.sky`, notebook
 `01_sky_models.ipynb` with a selector for all example skies),
 instrument (`interferosim.instrument`: horn, parabolic dish and Yagi,
 Ettus USRP B210 receiver, sites, stations and arrays; notebook
@@ -50,7 +52,7 @@ Requires Python >= 3.11. The package installs with plain `pip` from a fresh
 clone; `uv` is not needed for this:
 
 ```
-git clone https://github.com/eschubi/interferosim
+git clone https://github.com/Schuberte60/interferosim
 cd interferosim
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1    # Windows PowerShell
@@ -398,6 +400,18 @@ doxygen Doxyfile                    # -> docs/api/html/index.html
 
 On Windows `build_api_docs.bat` does everything, including the
 installation of Doxygen with winget.
+
+## Contributing
+
+Contributions are welcome: bug reports and proposals as
+[issues](https://github.com/Schuberte60/interferosim/issues), changes as pull
+requests after running the pre-PR checks. Details in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Citation
+
+If you use Interferosim, please cite it with the metadata in
+[CITATION.cff](CITATION.cff) (GitHub shows it as "Cite this repository").
 
 ## Licence
 

@@ -1,5 +1,8 @@
 % docs/texte/10_engineering/requirements.tex -- chapter "Requirements" (Interferosim)
-% Version: 0.4.2 (2026-11-25) -- F-DAT-2 done (FITS input/output,
+% Version: 0.5.0 (2026-12-26) -- N-12 to N-16: code quality, CI,
+%   documentation deployment, contribution guidelines (requirements of
+%   the course; interferosim 1.0.7 to 1.1.0)
+%   0.4.2 (2026-11-25) -- F-DAT-2 done (FITS input/output,
 %   interferosim 1.0.6)
 %   0.4.1 (2026-11-25) -- N-4 done (notebook runs with nbval)
 %   0.4.0 (2026-11-25) -- status brought up to date with the code
@@ -117,6 +120,19 @@ N-9 & Line coverage of the package at least 75\,\%, measured with
 N-10 & Executable examples in the docstrings, tested with
   \texttt{pytest --doctest-modules}. & 5 & done \\
 N-11 & Property-based tests with Hypothesis. & 5 & done \\
+% 0.5.0: code quality, CI and publishing requirements of the course
+N-12 & Code formatted and linted with Ruff (\texttt{ruff format --check},
+  \texttt{ruff check} pass from the repository root). & 5 & done \\
+N-13 & Type hints on all function and method signatures; \texttt{ty check
+  src} without diagnostics. & 5 & done \\
+N-14 & Pre-PR routine (\texttt{scripts/pre\_pr\_check}); CI on every pull
+  request (format, lint, types, tests on Python 3.11--3.13 under Linux,
+  macOS and Windows, notebooks, documentation build); protected
+  \texttt{main}. & 5 & done \\
+N-15 & Sphinx documentation published on GitHub Pages, deployed by GitHub
+  Actions. & 5 & done \\
+N-16 & Contribution guidelines (\texttt{CONTRIBUTING.md}); versioned GitHub
+  release with release notes. & 5 & done \\
 \end{longtable}
 
 % 0.4.0: what is still missing

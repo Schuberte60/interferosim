@@ -2,13 +2,15 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "Interferosim: an open-source simulator for radio interferometry"
-version: "1.0.5"
-date-released: "2026-11-09"
+version: "1.1.0"
+date-released: "2026-12-26"
 # 2026-11-23: code MIT (LICENSE), documentation and figures CC BY 4.0 (LICENSE-docs)
 license:
   - MIT
   - CC-BY-4.0
-repository-code: "https://github.com/eschubi/interferosim"
+# 2026-12-26: repository moved from eschubi/interferosim to Schuberte60/interferosim
+repository-code: "https://github.com/Schuberte60/interferosim"
+url: "https://schuberte60.github.io/interferosim/"
 authors:
   - family-names: Schubert
     given-names: Erich

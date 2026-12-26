@@ -17,13 +17,15 @@
 #   "dev"; type hints throughout src/interferosim.
 # Version 1.0.9 (2026-12-26): version number only (pre-PR script, GitHub
 #   Actions CI and documentation deployment).
+# Version 1.1.0 (2026-12-26): release for the course submission
+#   (CONTRIBUTING.md, CITATION.cff, repository Schuberte60/interferosim).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "interferosim"
-version = "1.0.9"
+version = "1.1.0"
 description = "Open-source simulator for radio interferometry with interactive teaching notebooks"
 readme = "README.md"
 requires-python = ">=3.11"
