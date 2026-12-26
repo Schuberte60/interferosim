@@ -34,13 +34,19 @@ AAS6 = Path(__file__).parent / "data" / "aas6sim_1.3.1_visibility.fits"
 def make(n_rows=5, n_chan=1, names=("A-B",), seed=1, header=None):
     """A small VisData with random values."""
     rng = np.random.default_rng(seed)
-    return VisData(time_mjd=60640.0 + np.arange(n_rows) / 1440, ha_deg=np.linspace(-5, 5, n_rows),
-                   u=rng.normal(0, 100, n_rows), v=rng.normal(0, 100, n_rows),
-                   w=rng.normal(0, 1, n_rows), baseline=np.arange(n_rows) % len(names),
-                   vis=rng.normal(size=(n_rows, n_chan)) + 1j * rng.normal(size=(n_rows, n_chan)),
-                   weight=rng.uniform(1, 4, (n_rows, n_chan)),
-                   freq_hz=1.42e9 + 1e5 * np.arange(n_chan), baseline_names=list(names),
-                   header=dict(header or {"OBJECT": "Cyg A", "SIMULATD": True}))
+    return VisData(
+        time_mjd=60640.0 + np.arange(n_rows) / 1440,
+        ha_deg=np.linspace(-5, 5, n_rows),
+        u=rng.normal(0, 100, n_rows),
+        v=rng.normal(0, 100, n_rows),
+        w=rng.normal(0, 1, n_rows),
+        baseline=np.arange(n_rows) % len(names),
+        vis=rng.normal(size=(n_rows, n_chan)) + 1j * rng.normal(size=(n_rows, n_chan)),
+        weight=rng.uniform(1, 4, (n_rows, n_chan)),
+        freq_hz=1.42e9 + 1e5 * np.arange(n_chan),
+        baseline_names=list(names),
+        header=dict(header or {"OBJECT": "Cyg A", "SIMULATD": True}),
+    )
 
 
 def same(a: VisData, b: VisData):
@@ -52,13 +58,25 @@ def same(a: VisData, b: VisData):
 
 # ---------------------------------------------------------------- round trips
 def test_roundtrip_one_channel_one_baseline(tmp_path):
-    vd = make(header={"OBJECT": "Cyg A", "SIMULATD": True, "TELESCOP": "TWO-HORNS",
-                      "OBSRA": 299.868, "NOTE": "a text", "NINT": 3,
-                      "long_key_name": 1.5})
+    vd = make(
+        header={
+            "OBJECT": "Cyg A",
+            "SIMULATD": True,
+            "TELESCOP": "TWO-HORNS",
+            "OBSRA": 299.868,
+            "NOTE": "a text",
+            "NINT": 3,
+            "long_key_name": 1.5,
+        }
+    )
     back = read_visibility(write_visibility(tmp_path / "v.fits", vd))
     same(vd, back)
     h = back.header
-    assert h["OBJECT"] == "Cyg A" and h["TELESCOP"] == "TWO-HORNS" and h["SIMULATD"] is True
+    assert (
+        h["OBJECT"] == "Cyg A"
+        and h["TELESCOP"] == "TWO-HORNS"
+        and h["SIMULATD"] is True
+    )
     assert h["OBSRA"] == 299.868 and h["NOTE"] == "a text" and h["NINT"] == 3
     assert h["LONG_KEY_NAME"] == 1.5
     assert h["RESTFRQ"] == 1.42e9 and h["ORIGIN"].startswith("interferosim ")
@@ -82,14 +100,18 @@ def test_roundtrip_baselines(tmp_path):
     vd = make(n_rows=9, n_chan=2, names=("A-B", "A-C", "B-C"))
     back = read_visibility(write_visibility(tmp_path / "v.fits", vd))
     same(vd, back)
-    assert np.array_equal(back.select_baseline("A-C").vis, vd.select_baseline("A-C").vis)
+    assert np.array_equal(
+        back.select_baseline("A-C").vis, vd.select_baseline("A-C").vis
+    )
     with fits.open(tmp_path / "v.fits") as hdul:
         assert "ANT1" not in hdul[1].header and hdul[1].header["NBASELIN"] == 3
 
 
 def test_history_is_kept_and_extended(tmp_path):
     vd = make(header={"HISTORY": ["step 1"]})
-    once = read_visibility(write_visibility(tmp_path / "a.fits", vd, history=["step 2"]))
+    once = read_visibility(
+        write_visibility(tmp_path / "a.fits", vd, history=["step 2"])
+    )
     assert once.header["HISTORY"] == ["step 1", "step 2"]
     twice = read_visibility(write_visibility(tmp_path / "b.fits", once))
     assert twice.header["HISTORY"] == ["step 1", "step 2"]
@@ -101,7 +123,7 @@ def test_reads_aas6sim_file():
     assert vd.n_rows == 6 and vd.n_chan == 1
     assert vd.freq_hz[0] == 1.42040575e9
     assert vd.baseline_names == ["WILHELMSBURG-MICHELBACH"]
-    np.testing.assert_allclose(vd.weight, 4.0)                    # sigma = 0.5 Jy
+    np.testing.assert_allclose(vd.weight, 4.0)  # sigma = 0.5 Jy
     np.testing.assert_allclose(vd.vis[[0, -1], 0], [1 - 0.5j, 2 + 0.5j])
     assert vd.header["ORIGIN"] == "aas6sim 1.3.1" and is_simulated(vd.header)
     assert vd.header["OBJECT"] == "Cyg A" and vd.header["BASELINE"] == 10.0
@@ -113,17 +135,36 @@ def test_written_file_has_the_aas6sim_layout(tmp_path):
     path = write_visibility(tmp_path / "v.fits", vd, baseline_m=10.0)
     with fits.open(AAS6) as ref, fits.open(path) as new:
         r, n = ref["VISIBILITY"], new["VISIBILITY"]
-        assert [(c.name, c.format, c.unit) for c in n.columns] == \
-               [(c.name, c.format, c.unit) for c in r.columns]
-        missing = {k for k in r.header if k not in ("COMMENT", "HISTORY")} - set(n.header)
+        assert [(c.name, c.format, c.unit) for c in n.columns] == [
+            (c.name, c.format, c.unit) for c in r.columns
+        ]
+        missing = {k for k in r.header if k not in ("COMMENT", "HISTORY")} - set(
+            n.header
+        )
         assert not missing
-        for key in ("ANT1", "ANT2", "UVUNIT", "BASELINE", "RESTFRQ", "BANDWID", "TSYS",
-                    "OBSRA", "OBSDEC", "OBJECT", "TELESCOP", "INSTRUME", "DATE-OBS",
-                    "SIMULATD", "TESTKEY"):
+        for key in (
+            "ANT1",
+            "ANT2",
+            "UVUNIT",
+            "BASELINE",
+            "RESTFRQ",
+            "BANDWID",
+            "TSYS",
+            "OBSRA",
+            "OBSDEC",
+            "OBJECT",
+            "TELESCOP",
+            "INSTRUME",
+            "DATE-OBS",
+            "SIMULATD",
+            "TESTKEY",
+        ):
             assert n.header[key] == r.header[key], key
         for col in ("TIME", "HA", "UU", "VV", "WW", "VISREAL", "VISIMAG", "WEIGHT"):
             np.testing.assert_array_equal(n.data[col], r.data[col])
-    assert list(read_visibility(path).header["HISTORY"]) == ["fixture for tests/test_io.py"]
+    assert list(read_visibility(path).header["HISTORY"]) == [
+        "fixture for tests/test_io.py"
+    ]
 
 
 def test_aas6sim_reads_interferosim_file(tmp_path):
@@ -146,9 +187,15 @@ def test_simulated_marker():
 
 def test_measured_data_stay_measured(tmp_path):
     vd = make(header={"SIMULATD": False})
-    assert read_visibility(write_visibility(tmp_path / "v.fits", vd)).header["SIMULATD"] is False
+    assert (
+        read_visibility(write_visibility(tmp_path / "v.fits", vd)).header["SIMULATD"]
+        is False
+    )
     vd = make(header={})
-    assert read_visibility(write_visibility(tmp_path / "w.fits", vd)).header["SIMULATD"] is True
+    assert (
+        read_visibility(write_visibility(tmp_path / "w.fits", vd)).header["SIMULATD"]
+        is True
+    )
 
 
 def test_errors(tmp_path):

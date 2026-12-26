@@ -36,28 +36,37 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
 from ..imaging import Image
 
-__all__ = ["Deconvolver", "CleanBeam", "HogbomClean", "DeconvResult", "WienerFilter", "reference_image",
-           "rms_error"]
+__all__ = [
+    "CleanBeam",
+    "DeconvResult",
+    "Deconvolver",
+    "HogbomClean",
+    "WienerFilter",
+    "reference_image",
+    "rms_error",
+]
 
 FWHM_PER_SIGMA = 2.0 * math.sqrt(2.0 * math.log(2.0))
 
 
 # ======================================================================
-def _grid_lm(npix: int, pix_arcsec: float) -> Tuple[np.ndarray, np.ndarray]:
+def _grid_lm(npix: int, pix_arcsec: float) -> tuple[np.ndarray, np.ndarray]:
     a = (np.arange(npix) - npix // 2) * pix_arcsec
     return np.meshgrid(a, a)
 
 
 def _fft_convolve(data: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     """Cyclic convolution with a kernel centred at (npix//2, npix//2)."""
-    return np.real(np.fft.ifft2(np.fft.fft2(data) * np.fft.fft2(np.fft.ifftshift(kernel))))
+    return np.real(
+        np.fft.ifft2(np.fft.fft2(data) * np.fft.fft2(np.fft.ifftshift(kernel)))
+    )
 
 
 @dataclass
@@ -70,7 +79,7 @@ class CleanBeam:
     pa_deg: float = 0.0
 
     @classmethod
-    def fit(cls, beam: Image, level: float = 0.35) -> "CleanBeam":
+    def fit(cls, beam: Image, level: float = 0.35) -> CleanBeam:
         """Least-squares fit of ln B = -(a l^2 + b l m + c m^2) to the pixels of
         the main lobe above ``level`` (connected region around the centre,
         bounded by twice the half-power width)."""
@@ -84,12 +93,12 @@ class CleanBeam:
         x, y, z = L[sel], M[sel], np.log(d[sel])
         A = np.column_stack([x * x, x * y, y * y])
         (a, b, c), *_ = np.linalg.lstsq(A, -z, rcond=None)
-        Q = 2.0 * np.array([[a, b / 2.0], [b / 2.0, c]])          # inverse covariance
+        Q = 2.0 * np.array([[a, b / 2.0], [b / 2.0, c]])  # inverse covariance
         lam, vec = np.linalg.eigh(Q)
         lam = np.maximum(lam, 1e-12)
         s_maj, s_min = 1.0 / math.sqrt(lam[0]), 1.0 / math.sqrt(lam[1])
-        vx, vy = vec[:, 0]                                          # major axis direction (l, m)
-        pa = math.degrees(math.atan2(vx, vy)) % 180.0               # east of north
+        vx, vy = vec[:, 0]  # major axis direction (l, m)
+        pa = math.degrees(math.atan2(vx, vy)) % 180.0  # east of north
         return cls(s_maj * FWHM_PER_SIGMA, s_min * FWHM_PER_SIGMA, pa)
 
     @property
@@ -123,29 +132,38 @@ class CleanBeam:
 class DeconvResult:
     """Result of a deconvolution."""
 
-    model: Image                     # CLEAN components, Jy/pixel
-    residual: Image                  # Jy/beam
-    restored: Image                  # model * clean beam + residual, Jy/beam
+    model: Image  # CLEAN components, Jy/pixel
+    residual: Image  # Jy/beam
+    restored: Image  # model * clean beam + residual, Jy/beam
     clean_beam: CleanBeam
     n_iter: int
-    history: Dict[str, np.ndarray] = field(default_factory=dict)   # peak, flux per iteration
-    meta: Dict[str, object] = field(default_factory=dict)
+    history: dict[str, np.ndarray] = field(
+        default_factory=dict
+    )  # peak, flux per iteration
+    meta: dict[str, object] = field(default_factory=dict)
 
     @property
     def total_flux_jy(self) -> float:
         return float(self.model.data.sum())
 
-    def components(self, min_flux_jy: float = 0.0) -> List[Tuple[float, float, float]]:
+    def components(self, min_flux_jy: float = 0.0) -> list[tuple[float, float, float]]:
         """(l, m, flux) of all model pixels with ``|flux| > min_flux_jy``, brightest first."""
         a = self.model.axis_arcsec()
         j, i = np.nonzero(np.abs(self.model.data) > min_flux_jy)
-        out = [(float(a[ii]), float(a[jj]), float(self.model.data[jj, ii])) for jj, ii in zip(j, i)]
+        out = [
+            (float(a[ii]), float(a[jj]), float(self.model.data[jj, ii]))
+            for jj, ii in zip(j, i)
+        ]
         return sorted(out, key=lambda t: -abs(t[2]))
 
-    def flux_within(self, l_arcsec: float, m_arcsec: float, radius_arcsec: float) -> float:
+    def flux_within(
+        self, l_arcsec: float, m_arcsec: float, radius_arcsec: float
+    ) -> float:
         """Sum of the model inside a circle (flux of a source broken into components)."""
         L, M = _grid_lm(self.model.npix, self.model.pix_arcsec)
-        return float(self.model.data[np.hypot(L - l_arcsec, M - m_arcsec) <= radius_arcsec].sum())
+        return float(
+            self.model.data[np.hypot(L - l_arcsec, M - m_arcsec) <= radius_arcsec].sum()
+        )
 
 
 # ======================================================================
@@ -154,27 +172,45 @@ class Deconvolver(ABC):
     "Basic Design")."""
 
     @abstractmethod
-    def deconvolve(self, dirty: Image, beam: Image,
-                   clean_beam: Optional[CleanBeam] = None) -> DeconvResult:
+    def deconvolve(
+        self, dirty: Image, beam: Image, clean_beam: CleanBeam | None = None
+    ) -> DeconvResult:
         """Deconvolve ``dirty`` with the dirty ``beam`` (same grid)."""
 
-    def run(self, dirty: Image, beam: Image, clean_beam: Optional[CleanBeam] = None) -> DeconvResult:
+    def run(
+        self, dirty: Image, beam: Image, clean_beam: CleanBeam | None = None
+    ) -> DeconvResult:
         """Alias of :meth:`deconvolve` (name in the UML diagram)."""
         return self.deconvolve(dirty, beam, clean_beam)
 
 
-def _result(dirty: Image, model: np.ndarray, residual: np.ndarray, cb: CleanBeam, n_iter: int,
-            history: Dict[str, np.ndarray], meta: Dict[str, object], method: str) -> DeconvResult:
+def _result(
+    dirty: Image,
+    model: np.ndarray,
+    residual: np.ndarray,
+    cb: CleanBeam,
+    n_iter: int,
+    history: dict[str, np.ndarray],
+    meta: dict[str, object],
+    method: str,
+) -> DeconvResult:
     restored = cb.convolve(model, dirty.pix_arcsec) + residual
-    mk = lambda d, unit, name: Image(d, dirty.pix_arcsec, unit, dirty.center_deg, name=name, meta=meta)
-    return DeconvResult(model=mk(model, "Jy/pixel", f"{method} model"),
-                        residual=mk(residual, "Jy/beam", "residual"),
-                        restored=mk(restored, "Jy/beam", f"restored image ({method})"),
-                        clean_beam=cb, n_iter=n_iter, history=history, meta=meta)
+    mk = lambda d, unit, name: Image(
+        d, dirty.pix_arcsec, unit, dirty.center_deg, name=name, meta=meta
+    )
+    return DeconvResult(
+        model=mk(model, "Jy/pixel", f"{method} model"),
+        residual=mk(residual, "Jy/beam", "residual"),
+        restored=mk(restored, "Jy/beam", f"restored image ({method})"),
+        clean_beam=cb,
+        n_iter=n_iter,
+        history=history,
+        meta=meta,
+    )
 
 
 # ======================================================================
-WindowSpec = Union[None, np.ndarray, Sequence[Tuple[float, float, float]]]
+WindowSpec = None | np.ndarray | Sequence[tuple[float, float, float]]
 
 
 def _window_mask(img: Image, window: WindowSpec) -> np.ndarray:
@@ -208,7 +244,9 @@ class HogbomClean(Deconvolver):
     positive: bool = False
     window: WindowSpec = None
 
-    def deconvolve(self, dirty: Image, beam: Image, clean_beam: Optional[CleanBeam] = None) -> DeconvResult:
+    def deconvolve(
+        self, dirty: Image, beam: Image, clean_beam: CleanBeam | None = None
+    ) -> DeconvResult:
         if dirty.data.shape != beam.data.shape:
             raise ValueError("dirty image and dirty beam must have the same shape")
         if not 0.0 < self.gain <= 1.0:
@@ -235,13 +273,22 @@ class HogbomClean(Deconvolver):
                 break
             f = self.gain * pk
             cc[j, i] += f
-            sj, si = (c - j) % n, (c - i) % n                     # start of the rolled beam in the tile
-            res -= f * tiled[sj:sj + n, si:si + n]
-            peaks.append(abs(pk)); fluxes.append(f)
+            sj, si = (c - j) % n, (c - i) % n  # start of the rolled beam in the tile
+            res -= f * tiled[sj : sj + n, si : si + n]
+            peaks.append(abs(pk))
+            fluxes.append(f)
         cb = clean_beam or CleanBeam.fit(beam)
         meta = dict(dirty.meta, gain=self.gain, threshold_jy=thr, initial_peak=p0)
-        return _result(dirty, cc, res, cb, k, {"peak": np.array(peaks), "flux": np.cumsum(fluxes)},
-                       meta, "CLEAN")
+        return _result(
+            dirty,
+            cc,
+            res,
+            cb,
+            k,
+            {"peak": np.array(peaks), "flux": np.cumsum(fluxes)},
+            meta,
+            "CLEAN",
+        )
 
 
 # ======================================================================
@@ -253,39 +300,61 @@ class WienerFilter(Deconvolver):
     clean beam the result has its resolution (Jy/beam); without, the result
     is the deconvolved map in Jy/pixel."""
 
-    nsr: Union[float, np.ndarray] = 1e-2
+    nsr: float | np.ndarray = 1e-2
 
     def transfer(self, beam: Image) -> np.ndarray:
         c = beam.npix // 2
         return np.fft.fft2(np.fft.ifftshift(beam.data / beam.data[c, c]))
 
-    def apply(self, dirty: Image, beam: Image, target: Optional[CleanBeam] = None) -> Image:
+    def apply(
+        self, dirty: Image, beam: Image, target: CleanBeam | None = None
+    ) -> Image:
         if dirty.data.shape != beam.data.shape:
             raise ValueError("dirty image and dirty beam must have the same shape")
         S = self.transfer(beam)
         p = float(np.max(np.abs(S)) ** 2)
         W = np.conj(S) / (np.abs(S) ** 2 + np.asarray(self.nsr) * p)
-        T = 1.0 if target is None else np.fft.fft2(np.fft.ifftshift(target.kernel(dirty.npix, dirty.pix_arcsec)))
+        T = (
+            1.0
+            if target is None
+            else np.fft.fft2(
+                np.fft.ifftshift(target.kernel(dirty.npix, dirty.pix_arcsec))
+            )
+        )
         out = np.real(np.fft.ifft2(np.fft.fft2(dirty.data) * W * T))
         unit = "Jy/pixel" if target is None else "Jy/beam"
-        return Image(out, dirty.pix_arcsec, unit, dirty.center_deg,
-                     name="Wiener filter", meta=dict(dirty.meta, nsr=self.nsr))
+        return Image(
+            out,
+            dirty.pix_arcsec,
+            unit,
+            dirty.center_deg,
+            name="Wiener filter",
+            meta=dict(dirty.meta, nsr=self.nsr),
+        )
 
-    def deconvolve(self, dirty: Image, beam: Image,
-                   clean_beam: Optional[CleanBeam] = None) -> DeconvResult:
+    def deconvolve(
+        self, dirty: Image, beam: Image, clean_beam: CleanBeam | None = None
+    ) -> DeconvResult:
         """Deconvolved map as model (Jy/pixel), residual = dirty - model * beam,
         restored = model * clean beam + residual."""
         model = self.apply(dirty, beam).data
         c = beam.npix // 2
         res = dirty.data - _fft_convolve(model, beam.data / beam.data[c, c])
         cb = clean_beam or CleanBeam.fit(beam)
-        return _result(dirty, model, res, cb, 1, {}, dict(dirty.meta, nsr=self.nsr), "Wiener")
+        return _result(
+            dirty, model, res, cb, 1, {}, dict(dirty.meta, nsr=self.nsr), "Wiener"
+        )
 
 
 # ======================================================================
-def reference_image(sky, like: Image, center_deg: Tuple[float, float] = (0.0, 0.0),
-                    clean_beam: Optional[CleanBeam] = None, antenna=None,
-                    freq_hz: Optional[float] = None) -> Image:
+def reference_image(
+    sky,
+    like: Image,
+    center_deg: tuple[float, float] = (0.0, 0.0),
+    clean_beam: CleanBeam | None = None,
+    antenna=None,
+    freq_hz: float | None = None,
+) -> Image:
     """Sky model rendered on the grid of ``like`` (image centre at the offset
     ``center_deg`` of the field centre), convolved with ``clean_beam``
     (Jy/beam) or left in Jy/pixel. With ``antenna`` and ``freq_hz`` every
@@ -305,16 +374,25 @@ def reference_image(sky, like: Image, center_deg: Tuple[float, float] = (0.0, 0.
             data += part * float(antenna.beam(np.asarray(theta), freq_hz))
     if clean_beam is not None:
         data = clean_beam.convolve(data, like.pix_arcsec)
-    return Image(data, like.pix_arcsec, "Jy/beam" if clean_beam else "Jy/pixel", tuple(center_deg),
-                 name="sky model" + (" * clean beam" if clean_beam else ""))
+    return Image(
+        data,
+        like.pix_arcsec,
+        "Jy/beam" if clean_beam else "Jy/pixel",
+        tuple(center_deg),
+        name="sky model" + (" * clean beam" if clean_beam else ""),
+    )
 
 
-def rms_error(img: Image, ref: Image, radius_arcsec: Optional[float] = None,
-              around: Tuple[float, float] = (0.0, 0.0)) -> float:
+def rms_error(
+    img: Image,
+    ref: Image,
+    radius_arcsec: float | None = None,
+    around: tuple[float, float] = (0.0, 0.0),
+) -> float:
     """rms of img - ref inside a circle (whole image without radius)."""
     d = img.data - ref.data
     if radius_arcsec is None:
-        return float(np.sqrt(np.mean(d ** 2)))
+        return float(np.sqrt(np.mean(d**2)))
     L, M = _grid_lm(img.npix, img.pix_arcsec)
     m = np.hypot(L - around[0], M - around[1]) <= radius_arcsec
     return float(np.sqrt(np.mean(d[m] ** 2)))

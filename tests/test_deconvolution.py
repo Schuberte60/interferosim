@@ -5,8 +5,14 @@
 import numpy as np
 import pytest
 
-from interferosim.deconvolution import (CleanBeam, Deconvolver, HogbomClean, WienerFilter, reference_image,
-                                        rms_error)
+from interferosim.deconvolution import (
+    CleanBeam,
+    Deconvolver,
+    HogbomClean,
+    WienerFilter,
+    reference_image,
+    rms_error,
+)
 from interferosim.imaging import Image
 from interferosim.sky import SkyModel
 from interferosim.sky.components import PointSource
@@ -25,7 +31,8 @@ def ring_beam(seed=0):
     for ang in rng.uniform(0, np.pi, 60):
         for r in (14, 22):
             iu, iv = int(round(r * np.cos(ang))), int(round(r * np.sin(ang) * 0.8))
-            W[iv % N, iu % N] += 1; W[-iv % N, -iu % N] += 1
+            W[iv % N, iu % N] += 1
+            W[-iv % N, -iu % N] += 1
     b = np.fft.fftshift(np.real(np.fft.ifft2(W)))
     return Image(b / b.max(), PIX, ""), W
 
@@ -81,10 +88,14 @@ def test_hogbom_window_and_positive():
     beam, _ = ring_beam()
     dirty = Image(conv(point_model(SOURCES), beam.data), PIX, "Jy/beam")
     a = dirty.axis_arcsec()
-    r = HogbomClean(gain=0.2, niter=2000, window=[(a[64], a[64], 0.6)]).deconvolve(dirty, beam)
+    r = HogbomClean(gain=0.2, niter=2000, window=[(a[64], a[64], 0.6)]).deconvolve(
+        dirty, beam
+    )
     for l, m, f in r.components():
         assert np.hypot(l - a[64], m - a[64]) <= 0.6 + 1e-9
-    rp = HogbomClean(gain=0.2, niter=2000, positive=True, threshold_jy=0.01).deconvolve(dirty, beam)
+    rp = HogbomClean(gain=0.2, niter=2000, positive=True, threshold_jy=0.01).deconvolve(
+        dirty, beam
+    )
     assert np.all(rp.model.data >= 0)
 
 
@@ -99,13 +110,15 @@ def test_hogbom_input_checks():
 def test_wiener_filled_aperture_sharpens():
     wide = CleanBeam(2.0, 2.0)
     narrow = CleanBeam(1.2, 1.2)
-    model = point_model([(64, 64, 5.0), (64, 72, 5.0)])           # 2" apart, unresolved by 2"
+    model = point_model([(64, 64, 5.0), (64, 72, 5.0)])  # 2" apart, unresolved by 2"
     dirty = Image(wide.convolve(model, PIX), PIX, "Jy/beam")
     beam = wide.image(N, PIX)
     out = WienerFilter(1e-10).apply(dirty, beam, target=narrow)
     a = dirty.axis_arcsec()
     assert out.value_at(a[64], a[64]) == pytest.approx(5.0, rel=0.05)
-    assert out.value_at(a[68], a[64]) < 0.4 * dirty.value_at(a[68], a[64])   # dip between the sources
+    assert out.value_at(a[68], a[64]) < 0.4 * dirty.value_at(
+        a[68], a[64]
+    )  # dip between the sources
 
 
 def test_wiener_cannot_fill_unsampled_cells():

@@ -23,8 +23,7 @@ Version 0.5.0 (2026-10-31): first implementation.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -32,13 +31,21 @@ from ..constants import C_LIGHT
 from ..instrument import Array, Receiver
 from ..sky import SkyModel
 from ..visdata import VisData
-from .geometry import (SIDEREAL_DEG_PER_S, delay_rate, direction, elevation_deg,
-                       geometric_delay, gmst_deg, sky_basis, uvw)
+from .geometry import (
+    SIDEREAL_DEG_PER_S,
+    delay_rate,
+    direction,
+    elevation_deg,
+    geometric_delay,
+    gmst_deg,
+    sky_basis,
+    uvw,
+)
 from .sun import mjd_from_iso
 
-__all__ = ["Observation", "UVCoverage", "VisibilitySimulator", "TransitSimulator"]
+__all__ = ["Observation", "TransitSimulator", "UVCoverage", "VisibilitySimulator"]
 
-SOLAR_PER_SIDEREAL = 0.99726957          # length of a sidereal day in solar days
+SOLAR_PER_SIDEREAL = 0.99726957  # length of a sidereal day in solar days
 
 
 # ======================================================================
@@ -50,18 +57,23 @@ class Observation:
     ra_deg: float
     dec_deg: float
     freq_hz: float = 1.420405751768e9
-    ha_range_h: Tuple[float, float] = (-6.0, 6.0)   # hour angle at the reference station
-    t_int_s: float = 60.0                            # integration (dump) time
+    ha_range_h: tuple[float, float] = (-6.0, 6.0)  # hour angle at the reference station
+    t_int_s: float = 60.0  # integration (dump) time
     min_elev_deg: float = 10.0
-    date: str = "2026-11-01"                          # UTC date of the transit used
+    date: str = "2026-11-01"  # UTC date of the transit used
     name: str = ""
 
     @classmethod
-    def from_sky(cls, sky: SkyModel, array: Array, **kw) -> "Observation":
+    def from_sky(cls, sky: SkyModel, array: Array, **kw) -> Observation:
         if sky.center.ra_deg is None or sky.center.dec_deg is None:
             raise ValueError("the sky model needs a field centre with RA/Dec")
-        return cls(array=array, ra_deg=sky.center.ra_deg, dec_deg=sky.center.dec_deg,
-                   name=kw.pop("name", sky.center.label or sky.name), **kw)
+        return cls(
+            array=array,
+            ra_deg=sky.center.ra_deg,
+            dec_deg=sky.center.dec_deg,
+            name=kw.pop("name", sky.center.label or sky.name),
+            **kw,
+        )
 
     # ------------------------------------------------------------------
     @property
@@ -81,7 +93,7 @@ class Observation:
         mjd0 = mjd_from_iso(self.date)
         lon = self.array.reference.lon_deg
         lst0 = float(gmst_deg((mjd0 - 40587.0) * 86400.0)) + lon
-        dh = (self.ra_deg - lst0) % 360.0                 # sidereal degrees to go
+        dh = (self.ra_deg - lst0) % 360.0  # sidereal degrees to go
         return mjd0 + dh / 360.0 * SOLAR_PER_SIDEREAL
 
     def times_mjd(self) -> np.ndarray:
@@ -94,7 +106,9 @@ class Observation:
     def elevation_deg(self, ha_deg=None) -> np.ndarray:
         """Elevation of the source at every station, shape (n_st, n_t)."""
         s = direction(self.dec_deg, self.gha_deg(ha_deg))
-        return np.array([elevation_deg(s, st.lat_deg, st.lon_deg) for st in self.array.stations])
+        return np.array(
+            [elevation_deg(s, st.lat_deg, st.lon_deg) for st in self.array.stations]
+        )
 
     def visible(self, ha_deg=None) -> np.ndarray:
         """True where the source is above ``min_elev_deg`` at all stations."""
@@ -103,7 +117,9 @@ class Observation:
     def uvw(self, ha_deg=None) -> np.ndarray:
         """(u, v, w) of all baselines, shape (n_bl, n_t, 3), in wavelengths."""
         g = self.gha_deg(ha_deg)
-        return np.stack([uvw(b, self.dec_deg, g, self.wavelength_m) for b in self.array.baselines()])
+        return np.stack(
+            [uvw(b, self.dec_deg, g, self.wavelength_m) for b in self.array.baselines()]
+        )
 
     def delay_s(self, ha_deg=None) -> np.ndarray:
         """Geometric delay of the phase centre, shape (n_bl, n_t)."""
@@ -113,7 +129,12 @@ class Observation:
     def fringe_rate_hz(self, ha_deg=None) -> np.ndarray:
         """Natural fringe rate f_c d tau / dt, shape (n_bl, n_t)."""
         g = self.gha_deg(ha_deg)
-        return np.stack([self.freq_hz * delay_rate(b, self.dec_deg, g) for b in self.array.baselines()])
+        return np.stack(
+            [
+                self.freq_hz * delay_rate(b, self.dec_deg, g)
+                for b in self.array.baselines()
+            ]
+        )
 
 
 # ======================================================================
@@ -126,15 +147,22 @@ class UVCoverage:
     w: np.ndarray
     ha_deg: np.ndarray
     mask: np.ndarray
-    baseline_names: List[str]
+    baseline_names: list[str]
     wavelength_m: float
 
     @classmethod
-    def from_observation(cls, obs: Observation) -> "UVCoverage":
+    def from_observation(cls, obs: Observation) -> UVCoverage:
         ha = obs.hour_angles()
         q = obs.uvw(ha)
-        return cls(u=q[..., 0], v=q[..., 1], w=q[..., 2], ha_deg=ha, mask=obs.visible(ha),
-                   baseline_names=obs.array.baseline_names(), wavelength_m=obs.wavelength_m)
+        return cls(
+            u=q[..., 0],
+            v=q[..., 1],
+            w=q[..., 2],
+            ha_deg=ha,
+            mask=obs.visible(ha),
+            baseline_names=obs.array.baseline_names(),
+            wavelength_m=obs.wavelength_m,
+        )
 
     @property
     def max_uv(self) -> float:
@@ -151,7 +179,9 @@ class UVCoverage:
 def _beam_amp(antenna, theta_deg, f_hz):
     if antenna is None:
         return np.ones_like(np.asarray(theta_deg, dtype=float))
-    return np.sqrt(np.clip(antenna.beam(np.asarray(theta_deg, dtype=float), f_hz), 0.0, None))
+    return np.sqrt(
+        np.clip(antenna.beam(np.asarray(theta_deg, dtype=float), f_hz), 0.0, None)
+    )
 
 
 class VisibilitySimulator:
@@ -164,14 +194,22 @@ class VisibilitySimulator:
     sqrt((SEFD_i + S_i)(SEFD_j + S_j) / (2 B t_int)).
     """
 
-    def __init__(self, receiver: Optional[Receiver] = None, *, add_noise: bool = True,
-                 bandwidth_hz: Optional[float] = None, seed: int = 1):
+    def __init__(
+        self,
+        receiver: Receiver | None = None,
+        *,
+        add_noise: bool = True,
+        bandwidth_hz: float | None = None,
+        seed: int = 1,
+    ):
         self.receiver = receiver
         self.add_noise = add_noise
         self.bandwidth_hz = bandwidth_hz
         self.seed = seed
 
-    def run(self, sky: SkyModel, obs: Observation, only_visible: bool = True) -> VisData:
+    def run(
+        self, sky: SkyModel, obs: Observation, only_visible: bool = True
+    ) -> VisData:
         rec = self.receiver or obs.array.receiver
         if rec is None:
             raise ValueError("no receiver")
@@ -184,8 +222,13 @@ class VisibilitySimulator:
         t_mjd = obs.times_mjd()[keep]
         q = obs.uvw(ha)
         theta = [math.hypot(c.dx_deg, c.dy_deg) for c in sky]
-        amp = np.array([[float(_beam_amp(s.antenna, th, f)) for th in theta] for s in st])
-        s_in = [float(sum(c.flux_jy * amp[k, ci] ** 2 for ci, c in enumerate(sky))) for k in range(len(st))]
+        amp = np.array(
+            [[float(_beam_amp(s.antenna, th, f)) for th in theta] for s in st]
+        )
+        s_in = [
+            float(sum(c.flux_jy * amp[k, ci] ** 2 for ci, c in enumerate(sky)))
+            for k in range(len(st))
+        ]
         sefd = [rec.sefd_jy(s.antenna, f) if s.antenna else 0.0 for s in st]
         rng = np.random.default_rng(self.seed)
         rows = {k: [] for k in ("t", "ha", "u", "v", "w", "b", "vis", "wt")}
@@ -194,21 +237,49 @@ class VisibilitySimulator:
             V = np.zeros(ha.size, complex)
             for ci, c in enumerate(sky):
                 V += amp[i, ci] * amp[j, ci] * c.visibility(u, v)
-            sig = math.sqrt((sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * bw * obs.t_int_s))
+            sig = math.sqrt(
+                (sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * bw * obs.t_int_s)
+            )
             if self.add_noise:
-                V = V + sig * (rng.standard_normal(ha.size) + 1j * rng.standard_normal(ha.size))
-            for key, val in (("t", t_mjd), ("ha", ha), ("u", u), ("v", v), ("w", w),
-                             ("b", np.full(ha.size, b_idx)), ("vis", V),
-                             ("wt", np.full(ha.size, 1.0 / sig ** 2))):
+                V = V + sig * (
+                    rng.standard_normal(ha.size) + 1j * rng.standard_normal(ha.size)
+                )
+            for key, val in (
+                ("t", t_mjd),
+                ("ha", ha),
+                ("u", u),
+                ("v", v),
+                ("w", w),
+                ("b", np.full(ha.size, b_idx)),
+                ("vis", V),
+                ("wt", np.full(ha.size, 1.0 / sig**2)),
+            ):
                 rows[key].append(val)
         cat = lambda k: np.concatenate(rows[k]) if rows[k] else np.zeros(0)
-        return VisData(time_mjd=cat("t"), ha_deg=cat("ha"), u=cat("u"), v=cat("v"), w=cat("w"),
-                       baseline=cat("b").astype(int), vis=cat("vis"), weight=cat("wt"),
-                       freq_hz=[f], baseline_names=obs.array.baseline_names(),
-                       header={"OBJECT": obs.name or sky.name, "RA": obs.ra_deg, "DEC": obs.dec_deg,
-                               "TELESCOP": obs.array.name, "INSTRUME": rec.name, "BANDWID": bw,
-                               "INTTIME": obs.t_int_s, "SIMULATD": True, "NOISE": self.add_noise,
-                               "ORIGIN": "interferosim.observation.VisibilitySimulator"})
+        return VisData(
+            time_mjd=cat("t"),
+            ha_deg=cat("ha"),
+            u=cat("u"),
+            v=cat("v"),
+            w=cat("w"),
+            baseline=cat("b").astype(int),
+            vis=cat("vis"),
+            weight=cat("wt"),
+            freq_hz=[f],
+            baseline_names=obs.array.baseline_names(),
+            header={
+                "OBJECT": obs.name or sky.name,
+                "RA": obs.ra_deg,
+                "DEC": obs.dec_deg,
+                "TELESCOP": obs.array.name,
+                "INSTRUME": rec.name,
+                "BANDWID": bw,
+                "INTTIME": obs.t_int_s,
+                "SIMULATD": True,
+                "NOISE": self.add_noise,
+                "ORIGIN": "interferosim.observation.VisibilitySimulator",
+            },
+        )
 
 
 # ======================================================================
@@ -226,29 +297,45 @@ class TransitSimulator:
 
     array: Array
     dec_deg: float
-    ha_range_h: Tuple[float, float] = (-2.0, 2.0)
+    ha_range_h: tuple[float, float] = (-2.0, 2.0)
     t_dump_s: float = 5.0
     pointing_ha_deg: float = 0.0
     add_noise: bool = True
     seed: int = 7
     date: str = "2026-11-01"
 
-    def run(self, sky: SkyModel, freq_hz: float = 1.420405751768e9,
-            receiver: Optional[Receiver] = None) -> VisData:
+    def run(
+        self,
+        sky: SkyModel,
+        freq_hz: float = 1.420405751768e9,
+        receiver: Receiver | None = None,
+    ) -> VisData:
         rec = receiver or self.array.receiver
         if rec is None:
             raise ValueError("no receiver")
         if sky.center.ra_deg is None or sky.center.dec_deg is None:
-            raise ValueError("the sky model needs a field centre with RA/Dec "
-                             "(for the Sun: observation.sun.sun_radec_deg)")
-        obs = Observation(self.array, sky.center.ra_deg, sky.center.dec_deg, freq_hz=freq_hz,
-                          ha_range_h=self.ha_range_h, t_int_s=self.t_dump_s,
-                          min_elev_deg=-90.0, date=self.date, name=sky.center.label or sky.name)
+            raise ValueError(
+                "the sky model needs a field centre with RA/Dec "
+                "(for the Sun: observation.sun.sun_radec_deg)"
+            )
+        obs = Observation(
+            self.array,
+            sky.center.ra_deg,
+            sky.center.dec_deg,
+            freq_hz=freq_hz,
+            ha_range_h=self.ha_range_h,
+            t_int_s=self.t_dump_s,
+            min_elev_deg=-90.0,
+            date=self.date,
+            name=sky.center.label or sky.name,
+        )
         st = self.array.stations
         ha = obs.hour_angles()
         g = obs.gha_deg(ha)
         # fixed pointing (earth frame): direction of (dec_deg, pointing_ha) at the reference
-        p = direction(self.dec_deg, float(obs.gha_deg(np.array([self.pointing_ha_deg]))[0]))
+        p = direction(
+            self.dec_deg, float(obs.gha_deg(np.array([self.pointing_ha_deg]))[0])
+        )
         s0, e_e, e_n = sky_basis(sky.center.dec_deg, g)
         q = obs.uvw(ha)
         sefd = [rec.sefd_jy(s.antenna, freq_hz) if s.antenna else 0.0 for s in st]
@@ -259,7 +346,7 @@ class TransitSimulator:
             theta = np.degrees(np.arccos(np.clip(sc @ p, -1.0, 1.0)))
             for k, s in enumerate(st):
                 amp[k, ci] = _beam_amp(s.antenna, theta, freq_hz)
-        s_in = np.einsum("c,kct->kt", np.array([c.flux_jy for c in sky]), amp ** 2)
+        s_in = np.einsum("c,kct->kt", np.array([c.flux_jy for c in sky]), amp**2)
         rng = np.random.default_rng(self.seed)
         rows = {k: [] for k in ("t", "ha", "u", "v", "w", "b", "vis", "wt")}
         t_mjd = obs.times_mjd()
@@ -269,19 +356,48 @@ class TransitSimulator:
             V = np.zeros(ha.size, complex)
             for ci, c in enumerate(sky):
                 V += amp[i, ci] * amp[j, ci] * c.visibility(u, v)
-            V = V * np.exp(-2j * np.pi * w)                      # no fringe stopping
-            sig = np.sqrt((sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * bw * self.t_dump_s))
+            V = V * np.exp(-2j * np.pi * w)  # no fringe stopping
+            sig = np.sqrt(
+                (sefd[i] + s_in[i]) * (sefd[j] + s_in[j]) / (2.0 * bw * self.t_dump_s)
+            )
             if self.add_noise:
-                V = V + sig * (rng.standard_normal(ha.size) + 1j * rng.standard_normal(ha.size))
-            for key, val in (("t", t_mjd), ("ha", ha), ("u", u), ("v", v), ("w", w),
-                             ("b", np.full(ha.size, b_idx)), ("vis", V), ("wt", 1.0 / sig ** 2)):
+                V = V + sig * (
+                    rng.standard_normal(ha.size) + 1j * rng.standard_normal(ha.size)
+                )
+            for key, val in (
+                ("t", t_mjd),
+                ("ha", ha),
+                ("u", u),
+                ("v", v),
+                ("w", w),
+                ("b", np.full(ha.size, b_idx)),
+                ("vis", V),
+                ("wt", 1.0 / sig**2),
+            ):
                 rows[key].append(val)
         cat = lambda k: np.concatenate(rows[k])
-        return VisData(time_mjd=cat("t"), ha_deg=cat("ha"), u=cat("u"), v=cat("v"), w=cat("w"),
-                       baseline=cat("b").astype(int), vis=cat("vis"), weight=cat("wt"),
-                       freq_hz=[freq_hz], baseline_names=self.array.baseline_names(),
-                       header={"OBJECT": sky.center.label or sky.name, "RA": sky.center.ra_deg,
-                               "DEC": sky.center.dec_deg, "POINTDEC": self.dec_deg,
-                               "TELESCOP": self.array.name, "INSTRUME": rec.name, "BANDWID": bw,
-                               "INTTIME": self.t_dump_s, "SIMULATD": True, "FRINGSTP": False,
-                               "ORIGIN": "interferosim.observation.TransitSimulator"})
+        return VisData(
+            time_mjd=cat("t"),
+            ha_deg=cat("ha"),
+            u=cat("u"),
+            v=cat("v"),
+            w=cat("w"),
+            baseline=cat("b").astype(int),
+            vis=cat("vis"),
+            weight=cat("wt"),
+            freq_hz=[freq_hz],
+            baseline_names=self.array.baseline_names(),
+            header={
+                "OBJECT": sky.center.label or sky.name,
+                "RA": sky.center.ra_deg,
+                "DEC": sky.center.dec_deg,
+                "POINTDEC": self.dec_deg,
+                "TELESCOP": self.array.name,
+                "INSTRUME": rec.name,
+                "BANDWID": bw,
+                "INTTIME": self.t_dump_s,
+                "SIMULATD": True,
+                "FRINGSTP": False,
+                "ORIGIN": "interferosim.observation.TransitSimulator",
+            },
+        )

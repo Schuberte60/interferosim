@@ -37,7 +37,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import numpy as np
 
@@ -57,8 +57,8 @@ class VisData:
     vis: np.ndarray
     weight: np.ndarray
     freq_hz: np.ndarray
-    baseline_names: List[str] = field(default_factory=lambda: ["A-B"])
-    header: Dict[str, Any] = field(default_factory=dict)
+    baseline_names: list[str] = field(default_factory=lambda: ["A-B"])
+    header: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         self.vis = np.asarray(self.vis, dtype=complex)
@@ -74,8 +74,13 @@ class VisData:
         n = self.vis.shape[0]
         for name in ("time_mjd", "ha_deg", "u", "v", "w", "baseline"):
             if getattr(self, name).shape != (n,):
-                raise ValueError(f"{name}: expected shape ({n},), got {getattr(self, name).shape}")
-        if self.weight.shape != self.vis.shape or self.vis.shape[1] != self.freq_hz.size:
+                raise ValueError(
+                    f"{name}: expected shape ({n},), got {getattr(self, name).shape}"
+                )
+        if (
+            self.weight.shape != self.vis.shape
+            or self.vis.shape[1] != self.freq_hz.size
+        ):
             raise ValueError("vis, weight and freq_hz do not match")
 
     # ------------------------------------------------------------------
@@ -101,96 +106,158 @@ class VisData:
     def phase_deg(self) -> np.ndarray:
         return np.degrees(np.angle(self.vis))
 
-    def _rows(self, mask: np.ndarray) -> "VisData":
-        return replace(self, time_mjd=self.time_mjd[mask], ha_deg=self.ha_deg[mask],
-                       u=self.u[mask], v=self.v[mask], w=self.w[mask],
-                       baseline=self.baseline[mask], vis=self.vis[mask],
-                       weight=self.weight[mask], header=dict(self.header))
+    def _rows(self, mask: np.ndarray) -> VisData:
+        return replace(
+            self,
+            time_mjd=self.time_mjd[mask],
+            ha_deg=self.ha_deg[mask],
+            u=self.u[mask],
+            v=self.v[mask],
+            w=self.w[mask],
+            baseline=self.baseline[mask],
+            vis=self.vis[mask],
+            weight=self.weight[mask],
+            header=dict(self.header),
+        )
 
-    def select_baseline(self, name: Union[str, int]) -> "VisData":
+    def select_baseline(self, name: str | int) -> VisData:
         """Rows of one baseline (by name such as "A-B" or by index)."""
         k = self.baseline_names.index(name) if isinstance(name, str) else int(name)
         return self._rows(self.baseline == k)
 
-    def channel(self, k: int) -> "VisData":
+    def channel(self, k: int) -> VisData:
         """One channel (u, v, w are rescaled to its frequency)."""
         s = self.freq_hz[k] / self.freq_hz[0]
-        return replace(self, u=self.u * s, v=self.v * s, w=self.w * s,
-                       vis=self.vis[:, k:k + 1], weight=self.weight[:, k:k + 1],
-                       freq_hz=self.freq_hz[k:k + 1], header=dict(self.header))
+        return replace(
+            self,
+            u=self.u * s,
+            v=self.v * s,
+            w=self.w * s,
+            vis=self.vis[:, k : k + 1],
+            weight=self.weight[:, k : k + 1],
+            freq_hz=self.freq_hz[k : k + 1],
+            header=dict(self.header),
+        )
 
-    def average_channels(self) -> "VisData":
+    def average_channels(self) -> VisData:
         """Weighted mean over all channels (one channel at the mean frequency)."""
         wsum = self.weight.sum(axis=1)
         with np.errstate(invalid="ignore", divide="ignore"):
             v = np.where(wsum > 0, (self.vis * self.weight).sum(axis=1) / wsum, 0)
-        return replace(self, vis=v[:, None], weight=wsum[:, None],
-                       freq_hz=np.array([self.freq_hz.mean()]), header=dict(self.header))
+        return replace(
+            self,
+            vis=v[:, None],
+            weight=wsum[:, None],
+            freq_hz=np.array([self.freq_hz.mean()]),
+            header=dict(self.header),
+        )
 
-    def concatenate(self, other: "VisData") -> "VisData":
+    def concatenate(self, other: VisData) -> VisData:
         """Rows of both data sets (same channels and baseline names)."""
-        if other.baseline_names != self.baseline_names or not np.allclose(other.freq_hz, self.freq_hz):
+        if other.baseline_names != self.baseline_names or not np.allclose(
+            other.freq_hz, self.freq_hz
+        ):
             raise ValueError("baseline names or channels differ")
         cat = lambda a, b: np.concatenate([a, b])
-        return replace(self, time_mjd=cat(self.time_mjd, other.time_mjd),
-                       ha_deg=cat(self.ha_deg, other.ha_deg), u=cat(self.u, other.u),
-                       v=cat(self.v, other.v), w=cat(self.w, other.w),
-                       baseline=cat(self.baseline, other.baseline),
-                       vis=np.concatenate([self.vis, other.vis]),
-                       weight=np.concatenate([self.weight, other.weight]),
-                       header=dict(self.header))
+        return replace(
+            self,
+            time_mjd=cat(self.time_mjd, other.time_mjd),
+            ha_deg=cat(self.ha_deg, other.ha_deg),
+            u=cat(self.u, other.u),
+            v=cat(self.v, other.v),
+            w=cat(self.w, other.w),
+            baseline=cat(self.baseline, other.baseline),
+            vis=np.concatenate([self.vis, other.vis]),
+            weight=np.concatenate([self.weight, other.weight]),
+            header=dict(self.header),
+        )
 
     # ------------------------------------------------------------------
-    def save_npz(self, path: Union[str, Path]) -> Path:
+    def save_npz(self, path: str | Path) -> Path:
         """Store losslessly as NumPy archive (header as JSON)."""
         path = Path(path)
-        np.savez_compressed(path, time_mjd=self.time_mjd, ha_deg=self.ha_deg, u=self.u, v=self.v,
-                            w=self.w, baseline=self.baseline, vis=self.vis, weight=self.weight,
-                            freq_hz=self.freq_hz,
-                            baseline_names=np.array(json.dumps(self.baseline_names)),
-                            header=np.array(json.dumps(self.header, default=str)))
+        np.savez_compressed(
+            path,
+            time_mjd=self.time_mjd,
+            ha_deg=self.ha_deg,
+            u=self.u,
+            v=self.v,
+            w=self.w,
+            baseline=self.baseline,
+            vis=self.vis,
+            weight=self.weight,
+            freq_hz=self.freq_hz,
+            baseline_names=np.array(json.dumps(self.baseline_names)),
+            header=np.array(json.dumps(self.header, default=str)),
+        )
         return path if path.suffix == ".npz" else path.with_suffix(path.suffix + ".npz")
 
     @classmethod
-    def load_npz(cls, path: Union[str, Path]) -> "VisData":
+    def load_npz(cls, path: str | Path) -> VisData:
         with np.load(path, allow_pickle=False) as d:
-            return cls(time_mjd=d["time_mjd"], ha_deg=d["ha_deg"], u=d["u"], v=d["v"], w=d["w"],
-                       baseline=d["baseline"], vis=d["vis"], weight=d["weight"],
-                       freq_hz=d["freq_hz"],
-                       baseline_names=json.loads(str(d["baseline_names"])),
-                       header=json.loads(str(d["header"])))
+            return cls(
+                time_mjd=d["time_mjd"],
+                ha_deg=d["ha_deg"],
+                u=d["u"],
+                v=d["v"],
+                w=d["w"],
+                baseline=d["baseline"],
+                vis=d["vis"],
+                weight=d["weight"],
+                freq_hz=d["freq_hz"],
+                baseline_names=json.loads(str(d["baseline_names"])),
+                header=json.loads(str(d["header"])),
+            )
 
-    def to_fits(self, path: Union[str, Path], **kwargs: Any) -> Path:
+    def to_fits(self, path: str | Path, **kwargs: Any) -> Path:
         """Write as FITS file (see :func:`interferosim.io.write_visibility`)."""
         from .io.visibility import write_visibility
+
         return write_visibility(path, self, **kwargs)
 
     @classmethod
-    def from_fits(cls, path: Union[str, Path], **kwargs: Any) -> "VisData":
+    def from_fits(cls, path: str | Path, **kwargs: Any) -> VisData:
         """Read a FITS file of Interferosim or aas6sim (see
         :func:`interferosim.io.read_visibility`)."""
         from .io.visibility import read_visibility
+
         return read_visibility(path, **kwargs)
 
     @classmethod
-    def from_measurements(cls, meas: Dict[str, dict], freq_hz: float,
-                          start_mjd: float = 0.0, ha0_deg: float = 0.0,
-                          header: Optional[Dict[str, Any]] = None) -> "VisData":
+    def from_measurements(
+        cls,
+        meas: dict[str, dict],
+        freq_hz: float,
+        start_mjd: float = 0.0,
+        ha0_deg: float = 0.0,
+        header: dict[str, Any] | None = None,
+    ) -> VisData:
         """From the result of ``signal.measure_visibilities`` (notebook 03)."""
         from .observation.geometry import SIDEREAL_DEG_PER_S
+
         names = list(meas)
         cols = {k: [] for k in ("t", "u", "v", "w", "b", "vis", "wt")}
         for k, name in enumerate(names):
             m = meas[name]
             n = m["vis"].size
-            cols["t"].append(m["t_s"]); cols["u"].append(m["uvw"][:, 0])
-            cols["v"].append(m["uvw"][:, 1]); cols["w"].append(m["uvw"][:, 2])
-            cols["b"].append(np.full(n, k)); cols["vis"].append(m["vis"])
+            cols["t"].append(m["t_s"])
+            cols["u"].append(m["uvw"][:, 0])
+            cols["v"].append(m["uvw"][:, 1])
+            cols["w"].append(m["uvw"][:, 2])
+            cols["b"].append(np.full(n, k))
+            cols["vis"].append(m["vis"])
             cols["wt"].append(np.full(n, 1.0 / m["sigma"] ** 2))
         t = np.concatenate(cols["t"])
-        return cls(time_mjd=start_mjd + t / 86400.0, ha_deg=ha0_deg + SIDEREAL_DEG_PER_S * t,
-                   u=np.concatenate(cols["u"]), v=np.concatenate(cols["v"]),
-                   w=np.concatenate(cols["w"]), baseline=np.concatenate(cols["b"]),
-                   vis=np.concatenate(cols["vis"]), weight=np.concatenate(cols["wt"]),
-                   freq_hz=[freq_hz], baseline_names=names,
-                   header=dict(header or {}, SIMULATD=True, ORIGIN="interferosim.signal"))
+        return cls(
+            time_mjd=start_mjd + t / 86400.0,
+            ha_deg=ha0_deg + SIDEREAL_DEG_PER_S * t,
+            u=np.concatenate(cols["u"]),
+            v=np.concatenate(cols["v"]),
+            w=np.concatenate(cols["w"]),
+            baseline=np.concatenate(cols["b"]),
+            vis=np.concatenate(cols["vis"]),
+            weight=np.concatenate(cols["wt"]),
+            freq_hz=[freq_hz],
+            baseline_names=names,
+            header=dict(header or {}, SIMULATD=True, ORIGIN="interferosim.signal"),
+        )

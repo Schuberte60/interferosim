@@ -8,18 +8,30 @@ import pytest
 
 matplotlib.use("Agg")
 
-from interferosim.constants import C_LIGHT, HI_21CM, OH_1665  # noqa: E402
-from interferosim.instrument import (Antenna, Array, Horn, ParabolicDish,  # noqa: E402
-                                     Receiver, Site, Station, Yagi, antenna_from_dict,
-                                     ecef_to_geodetic, geodetic_to_ecef, otf_circular)
+from interferosim.constants import C_LIGHT, HI_21CM, OH_1665
+from interferosim.instrument import (
+    Antenna,
+    Array,
+    Horn,
+    ParabolicDish,
+    Receiver,
+    Site,
+    Station,
+    Yagi,
+    antenna_from_dict,
+    ecef_to_geodetic,
+    geodetic_to_ecef,
+    otf_circular,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = ROOT / "configs"
 
 
 # ---------------------------------------------------------------- antennas
-@pytest.mark.parametrize("name, cls", [("horn_15dbi", Horn), ("dish_3m", ParabolicDish),
-                                       ("yagi", Yagi)])
+@pytest.mark.parametrize(
+    "name, cls", [("horn_15dbi", Horn), ("dish_3m", ParabolicDish), ("yagi", Yagi)]
+)
 def test_antenna_configs_load(name, cls):
     a = Antenna.from_toml(CFG / "antennas" / f"{name}.toml")
     assert isinstance(a, cls)
@@ -28,9 +40,10 @@ def test_antenna_configs_load(name, cls):
 
 def test_horn_matches_notebook_b():
     h = Antenna.from_toml(CFG / "antennas" / "horn_15dbi.toml")
-    assert h.effective_area() == pytest.approx(0.112, rel=1e-2)       # aas6sim a_eff_m2
+    assert h.effective_area() == pytest.approx(0.112, rel=1e-2)  # aas6sim a_eff_m2
     assert h.hpbw_deg() == pytest.approx(
-        math.degrees(math.sqrt(4 * math.pi / 10**1.5 / 1.133)), rel=1e-3)
+        math.degrees(math.sqrt(4 * math.pi / 10**1.5 / 1.133)), rel=1e-3
+    )
 
 
 def test_dish_matches_aas6sim():
@@ -44,8 +57,10 @@ def test_dish_matches_aas6sim():
     assert d.gain() * lam**2 / (4 * math.pi) == pytest.approx(d.effective_area())
 
 
-@pytest.mark.parametrize("ant", [Horn("h", 15.0), Yagi("y", 13, 0.85, 15.0),
-                                 ParabolicDish("d", 3.0, 0.6, 1.2)])
+@pytest.mark.parametrize(
+    "ant",
+    [Horn("h", 15.0), Yagi("y", 13, 0.85, 15.0), ParabolicDish("d", 3.0, 0.6, 1.2)],
+)
 def test_beam_half_power_at_hpbw(ant):
     h = ant.hpbw_deg()
     assert ant.beam(0.0) == pytest.approx(1.0)
@@ -101,7 +116,7 @@ def test_aas6_stations_array():
     assert isinstance(arr.stations[0].antenna, ParabolicDish)
     assert arr.receiver.name == "Ettus USRP B210"
     e, n, u = arr.baselines_enu()[0]
-    assert e == pytest.approx(11_093, abs=5)          # about 11.1 km east
+    assert e == pytest.approx(11_093, abs=5)  # about 11.1 km east
     assert abs(n) < 20 and abs(u) < 20
 
 
@@ -115,18 +130,23 @@ def test_two_horns_array():
 def test_antenna_override_and_baseline_count():
     site = Site("s", 48.0, 15.0, 0.0)
     y = Yagi("y", 13, 0.85, 15.0)
-    arr = Array(site, [Station.from_enu(f"S{k}", site, 10.0 * k, 0.0, 0.0, y) for k in range(4)])
+    arr = Array(
+        site, [Station.from_enu(f"S{k}", site, 10.0 * k, 0.0, 0.0, y) for k in range(4)]
+    )
     assert len(arr.baseline_pairs()) == 6
-    assert np.sort(arr.baseline_lengths_m()) == pytest.approx([10, 10, 10, 20, 20, 30], abs=1e-6)
+    assert np.sort(arr.baseline_lengths_m()) == pytest.approx(
+        [10, 10, 10, 20, 20, 30], abs=1e-6
+    )
 
 
 # ---------------------------------------------------------------- plotting
 def test_instrument_plots_run():
     from interferosim.plotting import plot_array, plot_beams
+
     ants = [Antenna.from_toml(p) for p in sorted((CFG / "antennas").glob("*.toml"))]
-    fig, axes = plot_beams(ants)
+    _fig, axes = plot_beams(ants)
     assert len(axes) == 2
-    fig, ax = plot_array(Array.from_toml(CFG / "sites" / "aas6_sim_stations.toml"))
+    _fig, ax = plot_array(Array.from_toml(CFG / "sites" / "aas6_sim_stations.toml"))
     assert "km" in ax.get_xlabel()
 
 
@@ -135,7 +155,7 @@ def test_instrument_plots_run():
 def test_b210_profiles_valid(name):
     r = Receiver.from_toml(CFG / "receivers" / f"{name}.toml")
     assert r.validate() == []
-    assert r.adc_bits == 12 and r.freq_max_hz == 6.0e9      # inherited via base
+    assert r.adc_bits == 12 and r.freq_max_hz == 6.0e9  # inherited via base
     assert r.extra == {}
 
 
@@ -151,7 +171,9 @@ def test_b210_profile_inheritance():
 
 def test_b210_derived_quantities():
     r = Receiver.from_toml(CFG / "receivers" / "b210.toml")
-    assert r.data_rate_bytes_per_s() == pytest.approx(2.0e6 * 4 * 2)     # sc16, two channels
+    assert r.data_rate_bytes_per_s() == pytest.approx(
+        2.0e6 * 4 * 2
+    )  # sc16, two channels
     assert r.receiver_noise_temperature_k() == pytest.approx(290 * (10**0.8 - 1))
     assert r.lo_offset_hz() == pytest.approx(2e-6 * HI_21CM)
     assert r.lo_offset_hz(clock_source="gpsdo") == pytest.approx(1e-9 * HI_21CM)
@@ -160,10 +182,19 @@ def test_b210_derived_quantities():
 
 
 def test_receiver_validate_flags_limits(tmp_path):
-    r = Receiver(sample_rate_sps=40e6, bandwidth_hz=50e6, rx_channels=2,
-                 max_sample_rate_2ch_sps=30.72e6, max_bandwidth_2ch_hz=30.72e6,
-                 center_freq_hz=10e9, freq_min_hz=70e6, freq_max_hz=6e9,
-                 rx_gain_db=90.0, rx_gain_range_db=[0.0, 76.0], noise_figure_db=8.0)
+    r = Receiver(
+        sample_rate_sps=40e6,
+        bandwidth_hz=50e6,
+        rx_channels=2,
+        max_sample_rate_2ch_sps=30.72e6,
+        max_bandwidth_2ch_hz=30.72e6,
+        center_freq_hz=10e9,
+        freq_min_hz=70e6,
+        freq_max_hz=6e9,
+        rx_gain_db=90.0,
+        rx_gain_range_db=[0.0, 76.0],
+        noise_figure_db=8.0,
+    )
     w = r.validate()
     assert len(w) == 6
     p = tmp_path / "a.toml"
@@ -174,11 +205,22 @@ def test_receiver_validate_flags_limits(tmp_path):
 
 # ---------------------------------------------------------------- sensitivity (0.9.3)
 def test_sensitivity_formulas():
-    from interferosim.instrument import (antenna_temperature_k, coherence_time_s, image_noise_jy,
-                                         incoherent_snr, integration_time_s, phase_rms_white_fm_rad,
-                                         radiometer_sigma_k, random_walk_coherence, visibility_sigma_jy)
+    from interferosim.instrument import (
+        antenna_temperature_k,
+        coherence_time_s,
+        image_noise_jy,
+        incoherent_snr,
+        integration_time_s,
+        phase_rms_white_fm_rad,
+        radiometer_sigma_k,
+        random_walk_coherence,
+        visibility_sigma_jy,
+    )
+
     assert radiometer_sigma_k(120.0, 2e6, 1.0) == pytest.approx(120.0 / np.sqrt(2e6))
-    assert antenna_temperature_k(1e4, 1.0) == pytest.approx(1e4 * 1e-26 / (2 * 1.380649e-23))
+    assert antenna_temperature_k(1e4, 1.0) == pytest.approx(
+        1e4 * 1e-26 / (2 * 1.380649e-23)
+    )
     s = visibility_sigma_jy(1e5, 1e5, 2e6, 1.0)
     assert s == pytest.approx(1e5 / 2000.0)
     # integration time inverts the noise: |V| / sigma(t) = S/N
@@ -190,4 +232,4 @@ def test_sensitivity_formulas():
     assert random_walk_coherence(0.0) == pytest.approx(1.0)
     assert random_walk_coherence(1.0) == pytest.approx(4 * (1 - np.exp(-0.25)))
     assert incoherent_snr(0.1, 100) == pytest.approx(0.01 * 10 / (2 * np.sqrt(1.01)))
-    assert incoherent_snr(10.0, 25) < 10.0 * 5                        # below coherent s sqrt(n)
+    assert incoherent_snr(10.0, 25) < 10.0 * 5  # below coherent s sqrt(n)

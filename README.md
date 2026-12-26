@@ -7,7 +7,7 @@ teaching. A project of the University of Vienna.
 
 Repository: <https://github.com/eschubi/interferosim>
 
-**Status:** 1.0.6 — sky models (`interferosim.sky`, notebook
+**Status:** 1.0.7 — sky models (`interferosim.sky`, notebook
 `01_sky_models.ipynb` with a selector for all example skies),
 instrument (`interferosim.instrument`: horn, parabolic dish and Yagi,
 Ettus USRP B210 receiver, sites, stations and arrays; notebook
@@ -68,10 +68,11 @@ Usage:
 ```python
 import interferosim
 from interferosim.sky import SkyModel
+
 print(interferosim.__version__)
-sky = SkyModel.from_json("configs/skies/cyg_a.json")   # see "Example skies"
-print(sky.total_flux_jy)                                # Jy
-print(abs(sky.visibility(1000.0, 0.0)))                 # |V| at u = 1000 wavelengths
+sky = SkyModel.from_json("configs/skies/cyg_a.json")  # see "Example skies"
+print(sky.total_flux_jy)  # Jy
+print(abs(sky.visibility(1000.0, 0.0)))  # |V| at u = 1000 wavelengths
 ```
 
 ```
@@ -146,7 +147,7 @@ from interferosim.instrument import Antenna, Receiver
 
 sky = SkyModel.from_json("configs/skies/cyg_a.json")
 print(f"Cygnus A: {sky.total_flux_jy:.0f} Jy in {len(sky.components)} components")
-for u in (0.0, 100.0, 1000.0, 5000.0):                 # east-west baseline [wavelengths]
+for u in (0.0, 100.0, 1000.0, 5000.0):  # east-west baseline [wavelengths]
     print(f"|V(u = {u:6.0f} lambda)| = {abs(complex(sky.visibility(u, 0.0))):7.1f} Jy")
 
 dish = Antenna.from_toml("configs/antennas/dish_3m.toml")
@@ -204,9 +205,10 @@ visibility amplitude over the baseline;
 
 ```python
 from interferosim.instrument import Antenna, Receiver, Array
+
 dish = Antenna.from_toml("configs/antennas/dish_3m.toml")
 b210 = Receiver.from_toml("configs/receivers/b210.toml")
-arr  = Array.from_toml("configs/sites/aas6_sim_stations.toml")   # site, dishes, B210
+arr = Array.from_toml("configs/sites/aas6_sim_stations.toml")  # site, dishes, B210
 b210.sefd_jy(dish), arr.baselines_enu(), b210.baseline_sigma_jy(dish, dish, 10.0)
 ```
 

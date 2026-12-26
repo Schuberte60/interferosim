@@ -25,19 +25,26 @@ Version 1.0.4 (2026-11-23): executable docstring examples (doctests).
 from __future__ import annotations
 
 import math
-from typing import Optional, Tuple
 
 import numpy as np
 from scipy.stats import norm
 
-__all__ = ["iq_imbalance", "image_rejection_db", "quantizer_levels", "quantization_efficiency",
-           "van_vleck_1bit", "OPTIMUM_STEP"]
+__all__ = [
+    "OPTIMUM_STEP",
+    "image_rejection_db",
+    "iq_imbalance",
+    "quantization_efficiency",
+    "quantizer_levels",
+    "van_vleck_1bit",
+]
 
 # optimum step (in sigma) of the mid-rise quantiser for Gaussian noise, as in quantize()
 OPTIMUM_STEP = {2: 0.996, 3: 0.586, 4: 0.335}
 
 
-def iq_imbalance(x: np.ndarray, gain_db: float = 0.0, phase_deg: float = 0.0) -> np.ndarray:
+def iq_imbalance(
+    x: np.ndarray, gain_db: float = 0.0, phase_deg: float = 0.0
+) -> np.ndarray:
     """Complex stream with the Q branch scaled by 10^(gain_db/20) and rotated
     by ``phase_deg`` against I: I' = I, Q' = g (Q cos(phi) + I sin(phi))."""
     g = 10.0 ** (gain_db / 20.0)
@@ -64,7 +71,9 @@ def image_rejection_db(gain_db: float, phase_deg: float) -> float:
     return float("inf") if den <= 0 else 10.0 * math.log10(num / den)
 
 
-def quantizer_levels(bits: int, step_sigma: Optional[float] = None) -> Tuple[np.ndarray, np.ndarray]:
+def quantizer_levels(
+    bits: int, step_sigma: float | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """(thresholds, outputs) of the mid-rise quantiser in units of sigma:
     outputs (k + 1/2) step for k = -2^(b-1) .. 2^(b-1) - 1, thresholds between
     them (the outer ones at -inf / +inf). 1 bit: outputs -1, +1, threshold 0.
@@ -74,14 +83,18 @@ def quantizer_levels(bits: int, step_sigma: Optional[float] = None) -> Tuple[np.
     if bits == 1:
         return np.array([-np.inf, 0.0, np.inf]), np.array([-1.0, 1.0])
     full = 2 ** (bits - 1)
-    step = step_sigma if step_sigma is not None else OPTIMUM_STEP.get(bits, 1.0 / (0.25 * full))
+    step = (
+        step_sigma
+        if step_sigma is not None
+        else OPTIMUM_STEP.get(bits, 1.0 / (0.25 * full))
+    )
     k = np.arange(-full, full)
     outputs = (k + 0.5) * step
     inner = (np.arange(-full + 1, full)) * step
     return np.concatenate([[-np.inf], inner, [np.inf]]), outputs
 
 
-def quantization_efficiency(bits: int, step_sigma: Optional[float] = None) -> float:
+def quantization_efficiency(bits: int, step_sigma: float | None = None) -> float:
     """Correlation efficiency eta_Q (weak signals) of the quantiser of
     :func:`quantizer_levels`; 1 for an infinite number of levels.
 
@@ -95,10 +108,10 @@ def quantization_efficiency(bits: int, step_sigma: Optional[float] = None) -> fl
     0.881
     """
     t, y = quantizer_levels(bits, step_sigma)
-    pdf = norm.pdf(t)                      # 0 at +-inf
+    pdf = norm.pdf(t)  # 0 at +-inf
     cdf = norm.cdf(t)
     num = np.sum(y * (pdf[:-1] - pdf[1:])) ** 2
-    den = np.sum(y ** 2 * (cdf[1:] - cdf[:-1]))
+    den = np.sum(y**2 * (cdf[1:] - cdf[:-1]))
     return float(num / den)
 
 

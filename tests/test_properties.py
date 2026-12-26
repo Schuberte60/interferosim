@@ -34,37 +34,57 @@ from hypothesis import strategies as st
 from interferosim.constants import LINES
 from interferosim.instrument.sensitivity import coherence_factor
 from interferosim.observation.geometry import sky_basis, uvw
-from interferosim.signal.baseband import (image_rejection_db, quantization_efficiency,
-                                          van_vleck_1bit)
-from interferosim.sky.components import (DiscSource, GaussianSource, PointSource,
-                                         component_from_dict)
+from interferosim.signal.baseband import (
+    image_rejection_db,
+    quantization_efficiency,
+    van_vleck_1bit,
+)
+from interferosim.sky.components import (
+    DiscSource,
+    GaussianSource,
+    PointSource,
+    component_from_dict,
+)
 from interferosim.sky.spectra import frequency_from_velocity, radio_velocity_kms
 
 # numpy/scipy calls can be slow on their first use; no deadline per example
-settings.register_profile("interferosim", deadline=None, max_examples=100,
-                          suppress_health_check=[HealthCheck.too_slow])
+settings.register_profile(
+    "interferosim",
+    deadline=None,
+    max_examples=100,
+    suppress_health_check=[HealthCheck.too_slow],
+)
 settings.load_profile("interferosim")
 
 # ---------------------------------------------------------------- strategies
-finite = dict(allow_nan=False, allow_infinity=False)
-offsets = st.floats(-1.0, 1.0, **finite)                 # deg from the phase centre
-fluxes = st.floats(0.01, 1e5, **finite)                  # Jy
-uv = st.floats(-5e4, 5e4, **finite)                      # wavelengths
-names = st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789_", min_size=1, max_size=12)
+finite = {"allow_nan": False, "allow_infinity": False}
+offsets = st.floats(-1.0, 1.0, **finite)  # deg from the phase centre
+fluxes = st.floats(0.01, 1e5, **finite)  # Jy
+uv = st.floats(-5e4, 5e4, **finite)  # wavelengths
+names = st.text(
+    alphabet="abcdefghijklmnopqrstuvwxyz0123456789_", min_size=1, max_size=12
+)
 
 
 @st.composite
 def components(draw):
     """A point source, an elliptical Gaussian or a uniform disc."""
     kind = draw(st.sampled_from(["point", "gauss", "disc"]))
-    common = dict(name=draw(names), dx_deg=draw(offsets), dy_deg=draw(offsets),
-                  flux_jy=draw(fluxes))
+    common = {
+        "name": draw(names),
+        "dx_deg": draw(offsets),
+        "dy_deg": draw(offsets),
+        "flux_jy": draw(fluxes),
+    }
     if kind == "point":
         return PointSource(**common)
     if kind == "gauss":
-        return GaussianSource(**common, fwhm_x_deg=draw(st.floats(0.001, 2.0, **finite)),
-                              fwhm_y_deg=draw(st.floats(0.001, 2.0, **finite)),
-                              pa_deg=draw(st.floats(-180.0, 180.0, **finite)))
+        return GaussianSource(
+            **common,
+            fwhm_x_deg=draw(st.floats(0.001, 2.0, **finite)),
+            fwhm_y_deg=draw(st.floats(0.001, 2.0, **finite)),
+            pa_deg=draw(st.floats(-180.0, 180.0, **finite)),
+        )
     # uniform disc: analytic visibility 2 J1(x)/x (no numerical Hankel transform)
     return DiscSource(**common, diameter_deg=draw(st.floats(0.001, 1.0, **finite)))
 
@@ -95,10 +115,18 @@ def test_visibility_amplitude_bounded_by_flux(c, u, v):
     assert complex(c.visibility(0.0, 0.0)) == pytest.approx(c.flux_jy, rel=1e-9)
 
 
-@given(fwhm=st.floats(0.001, 2.0, **finite), pa=st.floats(-180.0, 180.0, **finite),
-       u=uv, v=uv, k1=st.floats(0.0, 1.0, **finite), k2=st.floats(0.0, 1.0, **finite))
+@given(
+    fwhm=st.floats(0.001, 2.0, **finite),
+    pa=st.floats(-180.0, 180.0, **finite),
+    u=uv,
+    v=uv,
+    k1=st.floats(0.0, 1.0, **finite),
+    k2=st.floats(0.0, 1.0, **finite),
+)
 def test_gaussian_amplitude_decreases_along_a_ray(fwhm, pa, u, v, k1, k2):
-    g = GaussianSource("g", 0.0, 0.0, 1.0, fwhm_x_deg=fwhm, fwhm_y_deg=0.5 * fwhm, pa_deg=pa)
+    g = GaussianSource(
+        "g", 0.0, 0.0, 1.0, fwhm_x_deg=fwhm, fwhm_y_deg=0.5 * fwhm, pa_deg=pa
+    )
     lo, hi = sorted((k1, k2))
     a_lo = abs(complex(g.visibility(lo * u, lo * v)))
     a_hi = abs(complex(g.visibility(hi * u, hi * v)))
@@ -120,17 +148,23 @@ def test_sky_basis_orthonormal_right_handed(dec, gha):
     assert np.allclose(np.cross(e_e, e_n), s0, atol=1e-12)
 
 
-@given(b=st.lists(st.floats(-2e4, 2e4, **finite), min_size=3, max_size=3),
-       dec=st.floats(-89.0, 89.0, **finite), gha=st.floats(0.0, 360.0, **finite),
-       scale=st.floats(0.1, 10.0, **finite))
+@given(
+    b=st.lists(st.floats(-2e4, 2e4, **finite), min_size=3, max_size=3),
+    dec=st.floats(-89.0, 89.0, **finite),
+    gha=st.floats(0.0, 360.0, **finite),
+    scale=st.floats(0.1, 10.0, **finite),
+)
 def test_uvw_is_linear_in_the_baseline(b, dec, gha, scale):
     lam = 0.21
     base = uvw(b, dec, gha, lam)
     assert np.allclose(uvw([-x for x in b], dec, gha, lam), -base, atol=1e-6)
-    assert np.allclose(uvw([scale * x for x in b], dec, gha, lam), scale * base,
-                       rtol=1e-9, atol=1e-6)
+    assert np.allclose(
+        uvw([scale * x for x in b], dec, gha, lam), scale * base, rtol=1e-9, atol=1e-6
+    )
     # the length of the baseline is kept: |uvw| = |b| / lambda
-    assert np.linalg.norm(base) == pytest.approx(np.linalg.norm(b) / lam, rel=1e-9, abs=1e-6)
+    assert np.linalg.norm(base) == pytest.approx(
+        np.linalg.norm(b) / lam, rel=1e-9, abs=1e-6
+    )
 
 
 # ---------------------------------------------------------------- receive path
@@ -153,7 +187,9 @@ def test_van_vleck_odd_monotonic_bounded(r1, r2):
     assert abs(a) >= abs(r1) - 1e-15
 
 
-@given(gain_db=st.floats(-3.0, 3.0, **finite), phase_deg=st.floats(-30.0, 30.0, **finite))
+@given(
+    gain_db=st.floats(-3.0, 3.0, **finite), phase_deg=st.floats(-30.0, 30.0, **finite)
+)
 def test_image_rejection_not_negative_and_even_in_phase(gain_db, phase_deg):
     irr = image_rejection_db(gain_db, phase_deg)
     assert irr >= 0.0

@@ -55,7 +55,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 import numpy as np
 from astropy.io import fits
@@ -63,8 +63,14 @@ from astropy.io import fits
 from ..visdata import VisData
 from .headers import OBS_KEYS, SIM_KEYWORD, add_observation, base_header, is_simulated
 
-__all__ = ["EXTNAME", "FREQ_EXTNAME", "UV_UNIT", "COLUMNS", "write_visibility",
-           "read_visibility"]
+__all__ = [
+    "COLUMNS",
+    "EXTNAME",
+    "FREQ_EXTNAME",
+    "UV_UNIT",
+    "read_visibility",
+    "write_visibility",
+]
 
 EXTNAME = "VISIBILITY"
 FREQ_EXTNAME = "FREQUENCY"
@@ -86,12 +92,19 @@ _CHANNEL_COLUMNS = {"VISREAL", "VISIMAG", "WEIGHT"}
 BASELINE_COLUMN = "BASELIDX"
 
 # keywords of base_header() that may come from VisData.header
-_BASE_ARGS = {"TELESCOP": "telescope", "INSTRUME": "instrument", "OBSERVER": "observer",
-              "OBJECT": "object_name", "DATE-OBS": "date_obs"}
+_BASE_ARGS = {
+    "TELESCOP": "telescope",
+    "INSTRUME": "instrument",
+    "OBSERVER": "observer",
+    "OBJECT": "object_name",
+    "DATE-OBS": "date_obs",
+}
 # keywords that describe the table itself; not part of VisData.header
-_STRUCTURE = re.compile(r"^(XTENSION|BITPIX|NAXIS\d*|PCOUNT|GCOUNT|TFIELDS|EXTNAME|EXTVER"
-                        r"|T(TYPE|FORM|UNIT|DIM|NULL|SCAL|ZERO|DISP)\d+|COMMENT|HISTORY|"
-                        r"UVUNIT|ANT1|ANT2|NBASELIN|BLNAM\d{3}|NCHAN)$")
+_STRUCTURE = re.compile(
+    r"^(XTENSION|BITPIX|NAXIS\d*|PCOUNT|GCOUNT|TFIELDS|EXTNAME|EXTVER"
+    r"|T(TYPE|FORM|UNIT|DIM|NULL|SCAL|ZERO|DISP)\d+|COMMENT|HISTORY|"
+    r"UVUNIT|ANT1|ANT2|NBASELIN|BLNAM\d{3}|NCHAN)$"
+)
 _MAX_BASELINES = 999
 
 
@@ -115,11 +128,11 @@ def _key(name: str) -> str:
 
 
 def write_visibility(
-    path: Union[str, Path],
+    path: str | Path,
     data: VisData,
     *,
-    baseline_m: Optional[float] = None,
-    meta: Optional[Dict[str, Any]] = None,
+    baseline_m: float | None = None,
+    meta: dict[str, Any] | None = None,
     overwrite: bool = True,
     **hdr_kw: Any,
 ) -> Path:
@@ -159,7 +172,9 @@ def write_visibility(
         raise ValueError("meta['freq_hz'] is not allowed: RESTFRQ is data.freq_hz[0]")
     names = list(data.baseline_names)
     if not 1 <= len(names) <= _MAX_BASELINES:
-        raise ValueError(f"1 to {_MAX_BASELINES} baseline names required, got {len(names)}")
+        raise ValueError(
+            f"1 to {_MAX_BASELINES} baseline names required, got {len(names)}"
+        )
     if data.n_rows and (data.baseline.min() < 0 or data.baseline.max() >= len(names)):
         raise ValueError("baseline index outside baseline_names")
     if baseline_m is not None and len(names) > 1:
@@ -192,8 +207,11 @@ def write_visibility(
         hdr["ANT2"] = (ant2[:68], "station 2")
     if baseline_m is not None:
         hdr["BASELINE"] = (float(baseline_m), "m, length of the baseline")
-    add_observation(hdr, freq_hz=float(data.freq_hz[0]),
-                    **{k: v for k, v in meta.items() if k in OBS_KEYS})
+    add_observation(
+        hdr,
+        freq_hz=float(data.freq_hz[0]),
+        **{k: v for k, v in meta.items() if k in OBS_KEYS},
+    )
     for key, value in meta.items():
         if key not in OBS_KEYS:
             hdr[key[:8].upper()] = _header_value(value)
@@ -205,11 +223,16 @@ def write_visibility(
     # ---- columns
     n_chan = data.n_chan
     one = n_chan == 1
-    arrays = {"TIME": data.time_mjd, "HA": data.ha_deg, "UU": data.u, "VV": data.v,
-              "WW": data.w,
-              "VISREAL": data.vis.real[:, 0] if one else data.vis.real,
-              "VISIMAG": data.vis.imag[:, 0] if one else data.vis.imag,
-              "WEIGHT": data.weight[:, 0] if one else data.weight}
+    arrays = {
+        "TIME": data.time_mjd,
+        "HA": data.ha_deg,
+        "UU": data.u,
+        "VV": data.v,
+        "WW": data.w,
+        "VISREAL": data.vis.real[:, 0] if one else data.vis.real,
+        "VISIMAG": data.vis.imag[:, 0] if one else data.vis.imag,
+        "WEIGHT": data.weight[:, 0] if one else data.weight,
+    }
     cols = []
     for name, fmt, unit, comment in COLUMNS:
         if name in _CHANNEL_COLUMNS and not one:
@@ -218,25 +241,37 @@ def write_visibility(
         hdr.add_comment(f"{name} [{unit}] - {comment}")
     if len(names) > 1:
         cols.append(fits.Column(name=BASELINE_COLUMN, format="J", array=data.baseline))
-        hdr.add_comment(f"{BASELINE_COLUMN} - index of the baseline (BLNAMnnn = index + 1)")
+        hdr.add_comment(
+            f"{BASELINE_COLUMN} - index of the baseline (BLNAMnnn = index + 1)"
+        )
     if not one:
-        hdr.add_comment(f"VISREAL, VISIMAG, WEIGHT: vectors of {n_chan} channels, "
-                        f"frequencies in table {FREQ_EXTNAME}")
+        hdr.add_comment(
+            f"VISREAL, VISIMAG, WEIGHT: vectors of {n_chan} channels, "
+            f"frequencies in table {FREQ_EXTNAME}"
+        )
 
-    hdus = [fits.PrimaryHDU(), fits.BinTableHDU.from_columns(cols, header=hdr, name=EXTNAME)]
+    hdus = [
+        fits.PrimaryHDU(),
+        fits.BinTableHDU.from_columns(cols, header=hdr, name=EXTNAME),
+    ]
     if not one:
         fhdr = fits.Header()
         fhdr["NCHAN"] = (n_chan, "number of channels")
         fhdr.add_comment("FREQ [Hz] - frequency of the channel")
-        hdus.append(fits.BinTableHDU.from_columns(
-            [fits.Column(name="FREQ", format="D", unit="Hz", array=data.freq_hz)],
-            header=fhdr, name=FREQ_EXTNAME))
+        hdus.append(
+            fits.BinTableHDU.from_columns(
+                [fits.Column(name="FREQ", format="D", unit="Hz", array=data.freq_hz)],
+                header=fhdr,
+                name=FREQ_EXTNAME,
+            )
+        )
     fits.HDUList(hdus).writeto(path, overwrite=overwrite)
     return path
 
 
-def read_visibility(path: Union[str, Path], extname: str = EXTNAME,
-                    freq_hz: Optional[Any] = None) -> VisData:
+def read_visibility(
+    path: str | Path, extname: str = EXTNAME, freq_hz: Any | None = None
+) -> VisData:
     """Read a visibility file of Interferosim or aas6sim as :class:`VisData`.
 
     Parameters
@@ -258,7 +293,9 @@ def read_visibility(path: Union[str, Path], extname: str = EXTNAME,
         hdu = hdul[extname]
         d = hdu.data
         hdr = hdu.header
-        vis = (np.array(d["VISREAL"], dtype=float) + 1j * np.array(d["VISIMAG"], dtype=float))
+        vis = np.array(d["VISREAL"], dtype=float) + 1j * np.array(
+            d["VISIMAG"], dtype=float
+        )
         weight = np.array(d["WEIGHT"], dtype=float)
         if freq_hz is None:
             if FREQ_EXTNAME in hdul:
@@ -266,17 +303,22 @@ def read_visibility(path: Union[str, Path], extname: str = EXTNAME,
             elif "RESTFRQ" in hdr:
                 freq_hz = [float(hdr["RESTFRQ"])]
             else:
-                raise ValueError(f"{path}: no RESTFRQ and no {FREQ_EXTNAME} table; "
-                                 "pass freq_hz")
+                raise ValueError(
+                    f"{path}: no RESTFRQ and no {FREQ_EXTNAME} table; pass freq_hz"
+                )
         freq_hz = np.atleast_1d(np.asarray(freq_hz, dtype=float))
         if vis.ndim == 1:
             vis, weight = vis[:, None], weight[:, None]
         if vis.shape[1] != freq_hz.size:
-            raise ValueError(f"{path}: {vis.shape[1]} channel(s) in the table, "
-                             f"{freq_hz.size} frequency(ies)")
+            raise ValueError(
+                f"{path}: {vis.shape[1]} channel(s) in the table, "
+                f"{freq_hz.size} frequency(ies)"
+            )
 
         if "NBASELIN" in hdr:
-            names = [str(hdr[f"BLNAM{k:03d}"]) for k in range(1, int(hdr["NBASELIN"]) + 1)]
+            names = [
+                str(hdr[f"BLNAM{k:03d}"]) for k in range(1, int(hdr["NBASELIN"]) + 1)
+            ]
         elif "ANT1" in hdr or "ANT2" in hdr:
             names = [f"{hdr.get('ANT1', '')}-{hdr.get('ANT2', '')}"]
         else:
@@ -287,7 +329,7 @@ def read_visibility(path: Union[str, Path], extname: str = EXTNAME,
         else:
             baseline = np.zeros(n, dtype=int)
 
-        header: Dict[str, Any] = {}
+        header: dict[str, Any] = {}
         for card in hdr.cards:
             if not _STRUCTURE.match(card.keyword):
                 header[card.keyword] = card.value
@@ -295,8 +337,16 @@ def read_visibility(path: Union[str, Path], extname: str = EXTNAME,
         if history:
             header["HISTORY"] = history
 
-        return VisData(time_mjd=np.array(d["TIME"], dtype=float),
-                       ha_deg=np.array(d["HA"], dtype=float),
-                       u=np.array(d["UU"], dtype=float), v=np.array(d["VV"], dtype=float),
-                       w=np.array(d["WW"], dtype=float), baseline=baseline, vis=vis,
-                       weight=weight, freq_hz=freq_hz, baseline_names=names, header=header)
+        return VisData(
+            time_mjd=np.array(d["TIME"], dtype=float),
+            ha_deg=np.array(d["HA"], dtype=float),
+            u=np.array(d["UU"], dtype=float),
+            v=np.array(d["VV"], dtype=float),
+            w=np.array(d["WW"], dtype=float),
+            baseline=baseline,
+            vis=vis,
+            weight=weight,
+            freq_hz=freq_hz,
+            baseline_names=names,
+            header=header,
+        )

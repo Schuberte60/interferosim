@@ -17,5 +17,11 @@ Version 1.0.6 (2026-11-25): headers and visibility (requirement F-DAT-2).
 from .headers import SIM_KEYWORD, add_observation, base_header, is_simulated
 from .visibility import read_visibility, write_visibility
 
-__all__: list[str] = ["SIM_KEYWORD", "add_observation", "base_header", "is_simulated",
-                      "read_visibility", "write_visibility"]
+__all__: list[str] = [
+    "SIM_KEYWORD",
+    "add_observation",
+    "base_header",
+    "is_simulated",
+    "read_visibility",
+    "write_visibility",
+]

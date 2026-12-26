@@ -53,17 +53,28 @@ Version 1.0.4 (2026-11-23): executable docstring examples (doctests).
 from __future__ import annotations
 
 import math
-from typing import Tuple
 
 import numpy as np
 
 from ..constants import C_LIGHT, OMEGA_SIDEREAL
 
-__all__ = ["gmst_deg", "gha_deg", "sky_basis", "direction", "geometric_delay",
-           "delay_rate", "uvw", "elevation_deg", "SIDEREAL_DEG_PER_S",
-           "lst_deg", "azimuth_elevation_deg", "parallactic_angle_deg", "precess_deg"]
+__all__ = [
+    "SIDEREAL_DEG_PER_S",
+    "azimuth_elevation_deg",
+    "delay_rate",
+    "direction",
+    "elevation_deg",
+    "geometric_delay",
+    "gha_deg",
+    "gmst_deg",
+    "lst_deg",
+    "parallactic_angle_deg",
+    "precess_deg",
+    "sky_basis",
+    "uvw",
+]
 
-SIDEREAL_DEG_PER_S = math.degrees(OMEGA_SIDEREAL)     # 0.004178 deg/s
+SIDEREAL_DEG_PER_S = math.degrees(OMEGA_SIDEREAL)  # 0.004178 deg/s
 
 
 def gmst_deg(unix_time_s) -> np.ndarray:
@@ -94,20 +105,26 @@ def gha_deg(ra_deg: float, unix_time_s=None, *, lha_deg=None, lon_deg: float = 0
     return np.mod(gmst_deg(unix_time_s) - ra_deg, 360.0)
 
 
-def sky_basis(dec_deg: float, gha) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def sky_basis(dec_deg: float, gha) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Unit vectors (s0, e_E, e_N) in ECEF for declination ``dec_deg`` and
     Greenwich hour angle ``gha`` (degrees, scalar or array of length n).
     Returns arrays of shape (3,) or (n, 3)."""
     h = np.radians(np.asarray(gha, dtype=float))
     d = math.radians(dec_deg)
     ch, sh = np.cos(h), np.sin(h)
-    s0 = np.stack([math.cos(d) * ch, -math.cos(d) * sh, np.full_like(h, math.sin(d))], axis=-1)
+    s0 = np.stack(
+        [math.cos(d) * ch, -math.cos(d) * sh, np.full_like(h, math.sin(d))], axis=-1
+    )
     e_e = np.stack([sh, ch, np.zeros_like(h)], axis=-1)
-    e_n = np.stack([-math.sin(d) * ch, math.sin(d) * sh, np.full_like(h, math.cos(d))], axis=-1)
+    e_n = np.stack(
+        [-math.sin(d) * ch, math.sin(d) * sh, np.full_like(h, math.cos(d))], axis=-1
+    )
     return s0, e_e, e_n
 
 
-def direction(dec_deg: float, gha, l_rad: float = 0.0, m_rad: float = 0.0) -> np.ndarray:
+def direction(
+    dec_deg: float, gha, l_rad: float = 0.0, m_rad: float = 0.0
+) -> np.ndarray:
     """Unit vector towards a source at the offset (l, m) [rad] (east,
     north) from the phase centre (dec_deg, gha)."""
     s0, e_e, e_n = sky_basis(dec_deg, gha)
@@ -120,10 +137,11 @@ def geometric_delay(baseline_ecef_m, s) -> np.ndarray:
     return -np.asarray(s) @ np.asarray(baseline_ecef_m, dtype=float) / C_LIGHT
 
 
-def delay_rate(baseline_ecef_m, dec_deg: float, gha, l_rad: float = 0.0,
-               m_rad: float = 0.0) -> np.ndarray:
+def delay_rate(
+    baseline_ecef_m, dec_deg: float, gha, l_rad: float = 0.0, m_rad: float = 0.0
+) -> np.ndarray:
     """Time derivative d tau / dt (s/s) from the Earth's rotation."""
-    eps = 1e-3                                         # degrees of GHA
+    eps = 1e-3  # degrees of GHA
     g = np.asarray(gha, dtype=float)
     t1 = geometric_delay(baseline_ecef_m, direction(dec_deg, g + eps, l_rad, m_rad))
     t0 = geometric_delay(baseline_ecef_m, direction(dec_deg, g - eps, l_rad, m_rad))
@@ -160,16 +178,22 @@ def lst_deg(unix_time_s, lon_deg: float) -> np.ndarray:
     return np.mod(gmst_deg(unix_time_s) + lon_deg, 360.0)
 
 
-def azimuth_elevation_deg(s, lat_deg: float, lon_deg: float) -> Tuple[np.ndarray, np.ndarray]:
+def azimuth_elevation_deg(
+    s, lat_deg: float, lon_deg: float
+) -> tuple[np.ndarray, np.ndarray]:
     """(azimuth, elevation) in degrees of the ECEF unit vector(s) ``s`` at a
     site; azimuth from north through east, 0..360."""
     p, l = math.radians(lat_deg), math.radians(lon_deg)
     east = np.array([-math.sin(l), math.cos(l), 0.0])
-    north = np.array([-math.sin(p) * math.cos(l), -math.sin(p) * math.sin(l), math.cos(p)])
+    north = np.array(
+        [-math.sin(p) * math.cos(l), -math.sin(p) * math.sin(l), math.cos(p)]
+    )
     up = np.array([math.cos(p) * math.cos(l), math.cos(p) * math.sin(l), math.sin(p)])
     s = np.asarray(s, dtype=float)
     e, n, u = s @ east, s @ north, s @ up
-    return np.mod(np.degrees(np.arctan2(e, n)), 360.0), np.degrees(np.arcsin(np.clip(u, -1.0, 1.0)))
+    return np.mod(np.degrees(np.arctan2(e, n)), 360.0), np.degrees(
+        np.arcsin(np.clip(u, -1.0, 1.0))
+    )
 
 
 def parallactic_angle_deg(ha_deg, dec_deg: float, lat_deg: float) -> np.ndarray:
@@ -177,19 +201,26 @@ def parallactic_angle_deg(ha_deg, dec_deg: float, lat_deg: float) -> np.ndarray:
     q = atan2(sin H, tan(phi) cos(delta) - sin(delta) cos H)."""
     h = np.radians(np.asarray(ha_deg, dtype=float))
     d, p = math.radians(dec_deg), math.radians(lat_deg)
-    return np.degrees(np.arctan2(np.sin(h), math.tan(p) * math.cos(d) - math.sin(d) * np.cos(h)))
+    return np.degrees(
+        np.arctan2(np.sin(h), math.tan(p) * math.cos(d) - math.sin(d) * np.cos(h))
+    )
 
 
-def precess_deg(ra_deg, dec_deg, mjd) -> Tuple[np.ndarray, np.ndarray]:
+def precess_deg(ra_deg, dec_deg, mjd) -> tuple[np.ndarray, np.ndarray]:
     """Precess J2000 coordinates to the mean equator and equinox of ``mjd``
     (IAU 1976: zeta, z, theta as cubic polynomials in Julian centuries)."""
     t = (np.asarray(mjd, dtype=float) - 51544.5) / 36525.0
     asec = math.pi / (180.0 * 3600.0)
-    zeta = (2306.2181 * t + 0.30188 * t ** 2 + 0.017998 * t ** 3) * asec
-    z = (2306.2181 * t + 1.09468 * t ** 2 + 0.018203 * t ** 3) * asec
-    theta = (2004.3109 * t - 0.42665 * t ** 2 - 0.041833 * t ** 3) * asec
-    a, d = np.radians(np.asarray(ra_deg, dtype=float)), np.radians(np.asarray(dec_deg, dtype=float))
+    zeta = (2306.2181 * t + 0.30188 * t**2 + 0.017998 * t**3) * asec
+    z = (2306.2181 * t + 1.09468 * t**2 + 0.018203 * t**3) * asec
+    theta = (2004.3109 * t - 0.42665 * t**2 - 0.041833 * t**3) * asec
+    a, d = (
+        np.radians(np.asarray(ra_deg, dtype=float)),
+        np.radians(np.asarray(dec_deg, dtype=float)),
+    )
     A = np.cos(d) * np.sin(a + zeta)
     B = np.cos(theta) * np.cos(d) * np.cos(a + zeta) - np.sin(theta) * np.sin(d)
     C = np.sin(theta) * np.cos(d) * np.cos(a + zeta) + np.cos(theta) * np.sin(d)
-    return np.mod(np.degrees(np.arctan2(A, B) + z), 360.0), np.degrees(np.arcsin(np.clip(C, -1.0, 1.0)))
+    return np.mod(np.degrees(np.arctan2(A, B) + z), 360.0), np.degrees(
+        np.arcsin(np.clip(C, -1.0, 1.0))
+    )

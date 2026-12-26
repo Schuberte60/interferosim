@@ -7,9 +7,17 @@ import numpy as np
 import pytest
 
 from interferosim.instrument import Array
-from interferosim.observation import (SolarTransitSimulator, TransitSimulator, disc_amplitude,
-                                      fit_disc_diameter, gmst_deg, mjd_from_iso, solar_transit_mjd,
-                                      sun_flux_jy, sun_radec_deg)
+from interferosim.observation import (
+    SolarTransitSimulator,
+    TransitSimulator,
+    disc_amplitude,
+    fit_disc_diameter,
+    gmst_deg,
+    mjd_from_iso,
+    solar_transit_mjd,
+    sun_flux_jy,
+    sun_radec_deg,
+)
 from interferosim.sky import FieldCenter, SkyModel
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,7 +51,9 @@ def test_solar_transit_is_local_noon():
 
 def test_solar_transit_simulator_amplitude_and_solar_rate():
     horns, sun = _horns(), _sun()
-    a = SolarTransitSimulator(horns, "2026-11-01", (-2, 2), 5.0, add_noise=False).run(sun)
+    a = SolarTransitSimulator(horns, "2026-11-01", (-2, 2), 5.0, add_noise=False).run(
+        sun
+    )
     # peak of |V| at transit: 476 kJy x |V(10 m)| of the limb-brightened disc
     q = 10.0 / LAM
     v10 = abs(sun.components[0].visibility(np.array([q]), np.array([0.0]))[0])
@@ -54,8 +64,14 @@ def test_solar_transit_simulator_amplitude_and_solar_rate():
     t = solar_transit_mjd("2026-11-01", horns.reference.lon_deg)
     ra, dec = (float(x) for x in sun_radec_deg(t))
     sun.center = FieldCenter("Sun", ra, dec)
-    b = TransitSimulator(horns, dec_deg=dec, ha_range_h=(-2, 2), t_dump_s=5.0, add_noise=False,
-                         date="2026-11-01").run(sun)
+    b = TransitSimulator(
+        horns,
+        dec_deg=dec,
+        ha_range_h=(-2, 2),
+        t_dump_s=5.0,
+        add_noise=False,
+        date="2026-11-01",
+    ).run(sun)
 
     def rate(vd):
         ph = np.unwrap(np.angle(vd.vis[:, 0]))
@@ -68,7 +84,7 @@ def test_solar_transit_simulator_amplitude_and_solar_rate():
 def test_disc_fit_recovers_uniform_disc():
     q = np.linspace(5, 180, 25)
     amp = disc_amplitude(q, 4e5, 0.55)
-    s0, d, es, ed = fit_disc_diameter(q, amp, p0=(3e5, 0.5))
+    s0, d, _es, _ed = fit_disc_diameter(q, amp, p0=(3e5, 0.5))
     assert s0 == pytest.approx(4e5, rel=1e-6)
     assert d == pytest.approx(0.55, rel=1e-6)
     # first null at x = 3.8317

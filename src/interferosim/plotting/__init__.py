@@ -15,6 +15,16 @@ from .instrument import plot_array, plot_beams
 from .observation import plot_elevation, plot_uv_coverage, plot_visdata
 from .sky import plot_sky_gallery, plot_sky_map, plot_sky_overview
 
-__all__ = ["plot_sky_map", "plot_sky_overview", "plot_sky_gallery", "plot_beams", "plot_array",
-           "plot_uv_coverage", "plot_elevation", "plot_visdata",
-           "plot_image", "sky_marks", "plot_clean_history"]
+__all__ = [
+    "plot_array",
+    "plot_beams",
+    "plot_clean_history",
+    "plot_elevation",
+    "plot_image",
+    "plot_sky_gallery",
+    "plot_sky_map",
+    "plot_sky_overview",
+    "plot_uv_coverage",
+    "plot_visdata",
+    "sky_marks",
+]

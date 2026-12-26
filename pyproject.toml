@@ -11,13 +11,15 @@
 #   tools/testzertifikat.py 1.1.0 and its tests).
 # Version 1.0.6 (2026-11-25): version number only (FITS input/output
 #   interferosim.io, requirement F-DAT-2).
+# Version 1.0.7 (2026-12-26): Ruff in the dependency group "dev",
+#   [tool.ruff] configuration (default rules, RUF046 ignored).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "interferosim"
-version = "1.0.6"
+version = "1.0.7"
 description = "Open-source simulator for radio interferometry with interactive teaching notebooks"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -49,6 +51,7 @@ dev = [
     "jupyterlab",
     "ipywidgets>=8",
     "ipykernel",
+    "ruff>=0.17.8",
     {include-group = "test"},
 ]
 
@@ -59,6 +62,18 @@ default-groups = ["dev"]
 
 [project.scripts]
 interferosim-sky = "interferosim.sky.cli:main"
+
+# 1.0.7: Ruff formats and lints the code (default rules, see
+# "Pre-PR checks" in the README). tools/testzertifikat.py is excluded: it is
+# shared unchanged with other projects (AAS7) and keeps its own layout.
+[tool.ruff]
+extend-exclude = ["tools/testzertifikat.py"]
+
+[tool.ruff.lint]
+# RUF046 would drop int() around round(): with the supported NumPy >= 1.24,
+# round() of a NumPy scalar is not guaranteed to return a Python int, so the
+# explicit int() stays.
+extend-ignore = ["RUF046"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

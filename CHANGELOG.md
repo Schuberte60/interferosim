@@ -6,6 +6,23 @@ strictly higher than the previous one.
 
 ## [Unreleased]
 
+### Changed
+- Code quality (version 1.0.7): Ruff formats and lints the whole repository
+  (`uv run ruff format`, `uv run ruff check`, default rules; configuration
+  in `[tool.ruff]`; Ruff is in the dependency group `dev`). All files are
+  formatted; lint fixes are behaviour-neutral (import order, modern
+  annotations `X | None`, `list[...]`, `__all__` sorted, unused imports and
+  variables). `tools/testzertifikat.py` is excluded because it is shared
+  unchanged with AAS7. RUF046 is ignored: `int(round(...))` stays because
+  `round()` of a NumPy scalar does not return an `int` on every supported
+  NumPy version. `regrid_to_lsr`: return type `VisData` now imported for
+  type checking. Tests: 164 passed; all 15 notebooks run (nbval).
+
+### Fixed
+- Notebook `01_sky_models.ipynb`: the table header used an f-string with
+  backslashes and nested quotes, which needs Python 3.12; the package
+  supports Python 3.11 (found by Ruff).
+
 ### Added
 - FITS input/output (version 1.0.6, requirement F-DAT-2):
   `interferosim.io.write_visibility` / `read_visibility` and

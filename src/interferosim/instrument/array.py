@@ -38,20 +38,26 @@ import tomllib
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 
 from .antennas import Antenna
 from .receiver import Receiver
 
-__all__ = ["Site", "Station", "Array", "geodetic_to_ecef", "ecef_to_geodetic",
-           "ecef_to_enu_matrix"]
+__all__ = [
+    "Array",
+    "Site",
+    "Station",
+    "ecef_to_enu_matrix",
+    "ecef_to_geodetic",
+    "geodetic_to_ecef",
+]
 
 # WGS84 (AAS6 geometry.py)
-_A = 6_378_137.0                 # semi-major axis (m)
-_F = 1.0 / 298.257223563         # flattening
-_E2 = _F * (2.0 - _F)            # first eccentricity squared
+_A = 6_378_137.0  # semi-major axis (m)
+_F = 1.0 / 298.257223563  # flattening
+_E2 = _F * (2.0 - _F)  # first eccentricity squared
 
 
 def geodetic_to_ecef(lat_deg: float, lon_deg: float, h_m: float) -> np.ndarray:
@@ -66,7 +72,7 @@ def geodetic_to_ecef(lat_deg: float, lon_deg: float, h_m: float) -> np.ndarray:
     return np.array([x, y, z], dtype=float)
 
 
-def ecef_to_geodetic(x: float, y: float, z: float) -> Tuple[float, float, float]:
+def ecef_to_geodetic(x: float, y: float, z: float) -> tuple[float, float, float]:
     """ECEF [m] -> (lat_deg, lon_deg, h_m), Bowring iteration (AAS6)."""
     lon = math.atan2(y, x)
     p = math.hypot(x, y)
@@ -85,11 +91,13 @@ def ecef_to_geodetic(x: float, y: float, z: float) -> Tuple[float, float, float]
 def ecef_to_enu_matrix(lat_deg: float, lon_deg: float) -> np.ndarray:
     """Rotation matrix R with enu = R @ ecef_vector (rows: east, north, up)."""
     p, l = math.radians(lat_deg), math.radians(lon_deg)
-    return np.array([
-        [-math.sin(l), math.cos(l), 0.0],
-        [-math.sin(p) * math.cos(l), -math.sin(p) * math.sin(l), math.cos(p)],
-        [math.cos(p) * math.cos(l), math.cos(p) * math.sin(l), math.sin(p)],
-    ])
+    return np.array(
+        [
+            [-math.sin(l), math.cos(l), 0.0],
+            [-math.sin(p) * math.cos(l), -math.sin(p) * math.sin(l), math.cos(p)],
+            [math.cos(p) * math.cos(l), math.cos(p) * math.sin(l), math.sin(p)],
+        ]
+    )
 
 
 # ======================================================================
@@ -105,19 +113,24 @@ class Site:
     def ecef_m(self) -> np.ndarray:
         return geodetic_to_ecef(self.lat_deg, self.lon_deg, self.alt_m)
 
-    def enu_to_ecef(self, east_m: float, north_m: float, up_m: float = 0.0) -> np.ndarray:
+    def enu_to_ecef(
+        self, east_m: float, north_m: float, up_m: float = 0.0
+    ) -> np.ndarray:
         """ECEF position of a point given as offset (east, north, up) from the site."""
         R = ecef_to_enu_matrix(self.lat_deg, self.lon_deg)
         return self.ecef_m() + R.T @ np.array([east_m, north_m, up_m], dtype=float)
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "Site":
-        return cls(name=str(d.get("name", "site")),
-                   lat_deg=float(d["latitude_deg"]), lon_deg=float(d["longitude_deg"]),
-                   alt_m=float(d.get("altitude_m", d.get("height_m", 0.0))))
+    def from_dict(cls, d: dict[str, Any]) -> Site:
+        return cls(
+            name=str(d.get("name", "site")),
+            lat_deg=float(d["latitude_deg"]),
+            lon_deg=float(d["longitude_deg"]),
+            alt_m=float(d.get("altitude_m", d.get("height_m", 0.0))),
+        )
 
     @classmethod
-    def from_toml(cls, path: Union[str, Path]) -> "Site":
+    def from_toml(cls, path: str | Path) -> Site:
         """Read ``configs/sites/<name>.toml`` (keys latitude_deg,
         longitude_deg, altitude_m)."""
         with open(path, "rb") as fh:
@@ -133,7 +146,7 @@ class Station:
     lat_deg: float
     lon_deg: float
     height_m: float = 0.0
-    antenna: Optional[Antenna] = None
+    antenna: Antenna | None = None
 
     def ecef_m(self) -> np.ndarray:
         return geodetic_to_ecef(self.lat_deg, self.lon_deg, self.height_m)
@@ -144,8 +157,15 @@ class Station:
         return R @ (self.ecef_m() - site.ecef_m())
 
     @classmethod
-    def from_enu(cls, name: str, site: Site, east_m: float, north_m: float,
-                 up_m: float = 0.0, antenna: Optional[Antenna] = None) -> "Station":
+    def from_enu(
+        cls,
+        name: str,
+        site: Site,
+        east_m: float,
+        north_m: float,
+        up_m: float = 0.0,
+        antenna: Antenna | None = None,
+    ) -> Station:
         """Station at an offset (east, north, up) from ``site``."""
         lat, lon, h = ecef_to_geodetic(*site.enu_to_ecef(east_m, north_m, up_m))
         return cls(name, lat, lon, h, antenna)
@@ -157,8 +177,8 @@ class Array:
     """Site, stations and receiver of an interferometer."""
 
     site: Site
-    stations: List[Station] = field(default_factory=list)
-    receiver: Optional[Receiver] = None
+    stations: list[Station] = field(default_factory=list)
+    receiver: Receiver | None = None
     name: str = ""
 
     # ------------------------------------------------------------------
@@ -176,13 +196,15 @@ class Array:
         """Reference station (the first one)."""
         return self.stations[0]
 
-    def baseline_pairs(self) -> List[Tuple[int, int]]:
+    def baseline_pairs(self) -> list[tuple[int, int]]:
         """Index pairs (i, j), i < j, of all baselines."""
         return list(combinations(range(len(self.stations)), 2))
 
-    def baseline_names(self) -> List[str]:
-        return [f"{self.stations[i].name}-{self.stations[j].name}"
-                for i, j in self.baseline_pairs()]
+    def baseline_names(self) -> list[str]:
+        return [
+            f"{self.stations[i].name}-{self.stations[j].name}"
+            for i, j in self.baseline_pairs()
+        ]
 
     def baselines(self) -> np.ndarray:
         """Baseline vectors B = r_j - r_i in ECEF, shape (n_baselines, 3), m."""
@@ -203,8 +225,12 @@ class Array:
 
     # ------------------------------------------------------------------
     @classmethod
-    def from_toml(cls, path: Union[str, Path], antenna: Optional[Antenna] = None,
-                  receiver: Optional[Receiver] = None) -> "Array":
+    def from_toml(
+        cls,
+        path: str | Path,
+        antenna: Antenna | None = None,
+        receiver: Receiver | None = None,
+    ) -> Array:
         """Read an array from ``configs/sites/<name>.toml``.
 
         ``antenna`` / ``receiver`` override the entries of the file. Named
@@ -216,16 +242,18 @@ class Array:
             d = tomllib.load(fh)
         configs = path.parent.parent
 
-        def _antenna(name: Optional[str]) -> Optional[Antenna]:
+        def _antenna(name: str | None) -> Antenna | None:
             if not name:
                 return None
             return Antenna.from_toml(configs / "antennas" / f"{name}.toml")
 
         if receiver is None and d.get("receiver"):
-            receiver = Receiver.from_toml(configs / "receivers" / f"{d['receiver']}.toml")
+            receiver = Receiver.from_toml(
+                configs / "receivers" / f"{d['receiver']}.toml"
+            )
         default_ant = antenna or _antenna(d.get("antenna"))
 
-        site: Optional[Site] = None
+        site: Site | None = None
         if d.get("site"):
             site = Site.from_toml(path.parent / f"{d['site']}.toml")
 
@@ -234,25 +262,44 @@ class Array:
             raise ValueError(f"{path}: no [stations.*] entries")
         ref = d.get("reference")
         names = list(st_def)
-        if ref in names:                              # reference first
+        if ref in names:  # reference first
             names.remove(ref)
             names.insert(0, ref)
-        stations: List[Station] = []
+        stations: list[Station] = []
         for n in names:
             s = st_def[n]
             ant = antenna or _antenna(s.get("antenna")) or default_ant
             if "latitude_deg" in s:
-                stations.append(Station(n, float(s["latitude_deg"]), float(s["longitude_deg"]),
-                                        float(s.get("height_m", 0.0)), ant))
+                stations.append(
+                    Station(
+                        n,
+                        float(s["latitude_deg"]),
+                        float(s["longitude_deg"]),
+                        float(s.get("height_m", 0.0)),
+                        ant,
+                    )
+                )
             else:
                 if site is None:
-                    raise ValueError(f"{path}: station {n} given in east/north/up "
-                                     f"needs a 'site'")
-                stations.append(Station.from_enu(n, site, float(s.get("east_m", 0.0)),
-                                                 float(s.get("north_m", 0.0)),
-                                                 float(s.get("up_m", 0.0)), ant))
-        if site is None:                              # site = reference station
+                    raise ValueError(
+                        f"{path}: station {n} given in east/north/up needs a 'site'"
+                    )
+                stations.append(
+                    Station.from_enu(
+                        n,
+                        site,
+                        float(s.get("east_m", 0.0)),
+                        float(s.get("north_m", 0.0)),
+                        float(s.get("up_m", 0.0)),
+                        ant,
+                    )
+                )
+        if site is None:  # site = reference station
             r = stations[0]
             site = Site(r.name, r.lat_deg, r.lon_deg, r.height_m)
-        return cls(site=site, stations=stations, receiver=receiver,
-                   name=str(d.get("name", path.stem)))
+        return cls(
+            site=site,
+            stations=stations,
+            receiver=receiver,
+            name=str(d.get("name", path.stem)),
+        )

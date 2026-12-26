@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, fields
-from typing import Any, ClassVar, Dict, Type
+from typing import Any, ClassVar
 
 import numpy as np
 from scipy.special import j0, j1
@@ -40,12 +40,12 @@ FWHM_TO_SIGMA = 1.0 / (2.0 * np.sqrt(2.0 * np.log(2.0)))
 GAUSS_UV = np.pi**2 / (4.0 * np.log(2.0))
 
 __all__ = [
-    "SkyComponent",
-    "PointSource",
-    "GaussianSource",
-    "DiscSource",
-    "component_from_dict",
     "COMPONENT_KINDS",
+    "DiscSource",
+    "GaussianSource",
+    "PointSource",
+    "SkyComponent",
+    "component_from_dict",
 ]
 
 
@@ -77,8 +77,9 @@ class SkyComponent(ABC):
 
     # ------------------------------------------------------------------
     @abstractmethod
-    def render(self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float,
-               out: np.ndarray) -> None:
+    def render(
+        self, x_deg: np.ndarray, y_deg: np.ndarray, pix_deg: float, out: np.ndarray
+    ) -> None:
         """Add the component to ``out`` (shape (ny, nx), Jy per pixel)."""
 
     @abstractmethod
@@ -90,10 +91,15 @@ class SkyComponent(ABC):
         l0, m0 = np.radians(self.dx_deg), np.radians(self.dy_deg)
         return np.exp(-2j * np.pi * (u * l0 + v * m0))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Dictionary in the sim_sky.json component format."""
-        d = {"name": self.name, "dx_deg": self.dx_deg, "dy_deg": self.dy_deg,
-             "flux_jy": self.flux_jy, "kind": self.kind}
+        d = {
+            "name": self.name,
+            "dx_deg": self.dx_deg,
+            "dy_deg": self.dy_deg,
+            "flux_jy": self.flux_jy,
+            "kind": self.kind,
+        }
         for k, v in asdict(self).items():
             if k not in d:
                 d[k] = v
@@ -134,7 +140,7 @@ class PointSource(SkyComponent):
         v = np.asarray(v, dtype=float)
         return self.flux_jy * self._phase(u, v)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         # sim_sky.json stores the Gaussian fields with 0 for point sources
         d = super().to_dict()
         d.update({"fwhm_x_deg": 0.0, "fwhm_y_deg": 0.0, "pa_deg": 0.0})
@@ -186,7 +192,9 @@ class GaussianSource(SkyComponent):
         x = np.asarray(x_deg, dtype=float)
         y = np.asarray(y_deg, dtype=float)
         if self.is_point or max(self.fwhm_pair_deg) < 2 * pix_deg:
-            out[_nearest_index(y, self.dy_deg), _nearest_index(x, self.dx_deg)] += self.flux_jy
+            out[_nearest_index(y, self.dy_deg), _nearest_index(x, self.dx_deg)] += (
+                self.flux_jy
+            )
             return
         fx, fy = self.fwhm_pair_deg
         sx, sy = fx * FWHM_TO_SIGMA, fy * FWHM_TO_SIGMA
@@ -195,11 +203,12 @@ class GaussianSource(SkyComponent):
         amp = self.flux_jy / (2 * np.pi * sx * sy) * pix_deg**2
         dx = x - self.dx_deg
         for j0_ in range(0, y.size, chunk):
-            dy = (y[j0_:j0_ + chunk] - self.dy_deg)[:, None]
+            dy = (y[j0_ : j0_ + chunk] - self.dy_deg)[:, None]
             xr = (dx[None, :] * cp + dy * sp) / sx
             yr = (dx[None, :] * (-sp) + dy * cp) / sy
-            out[j0_:j0_ + chunk] += (amp * np.exp(-0.5 * (xr * xr + yr * yr))).astype(
-                out.dtype, copy=False)
+            out[j0_ : j0_ + chunk] += (amp * np.exp(-0.5 * (xr * xr + yr * yr))).astype(
+                out.dtype, copy=False
+            )
 
     def visibility(self, u, v) -> np.ndarray:
         u = np.asarray(u, dtype=float)
@@ -253,7 +262,9 @@ class DiscSource(SkyComponent):
         y = np.asarray(y_deg, dtype=float)
         r_deg = 0.5 * self.diameter_deg
         if self.is_point or self.diameter_deg < 2 * pix_deg:
-            out[_nearest_index(y, self.dy_deg), _nearest_index(x, self.dx_deg)] += self.flux_jy
+            out[_nearest_index(y, self.dy_deg), _nearest_index(x, self.dx_deg)] += (
+                self.flux_jy
+            )
             return
         # only the bounding box of the disc is evaluated
         ix = np.nonzero(np.abs(x - self.dx_deg) <= r_deg + pix_deg)[0]
@@ -265,8 +276,9 @@ class DiscSource(SkyComponent):
         total = img.sum()
         if total <= 0:
             return
-        out[iy[0]:iy[-1] + 1, ix[0]:ix[-1] + 1] += (img * (self.flux_jy / total)).astype(
-            out.dtype, copy=False)
+        out[iy[0] : iy[-1] + 1, ix[0] : ix[-1] + 1] += (
+            img * (self.flux_jy / total)
+        ).astype(out.dtype, copy=False)
 
     def visibility(self, u, v, n_r: int = 2000) -> np.ndarray:
         u = np.asarray(u, dtype=float)
@@ -285,22 +297,25 @@ class DiscSource(SkyComponent):
             r = np.linspace(0.0, R, n_r)
             w = self.profile(r / R) * r
             kern = j0(2.0 * np.pi * np.outer(q.ravel(), r))
-            num = np.trapezoid(kern * w, r, axis=-1) if hasattr(np, "trapezoid") \
+            num = (
+                np.trapezoid(kern * w, r, axis=-1)
+                if hasattr(np, "trapezoid")
                 else np.trapz(kern * w, r, axis=-1)
+            )
             den = np.trapezoid(w, r) if hasattr(np, "trapezoid") else np.trapz(w, r)
             env = (num / den).reshape(q.shape)
         return self.flux_jy * env * self._phase(u, v)
 
 
 # ======================================================================
-COMPONENT_KINDS: Dict[str, Type[SkyComponent]] = {
+COMPONENT_KINDS: dict[str, type[SkyComponent]] = {
     PointSource.kind: PointSource,
     GaussianSource.kind: GaussianSource,
     DiscSource.kind: DiscSource,
 }
 
 
-def component_from_dict(d: Dict[str, Any]) -> SkyComponent:
+def component_from_dict(d: dict[str, Any]) -> SkyComponent:
     """Create a component from a sim_sky.json component entry.
 
     Compatible with AAS6: "kind" defaults to "gauss" (as in aas6sim), and a
@@ -309,10 +324,11 @@ def component_from_dict(d: Dict[str, Any]) -> SkyComponent:
     """
     kind = str(d.get("kind", "gauss")).lower()
     if kind not in COMPONENT_KINDS:
-        raise ValueError(f"unknown component kind {kind!r} "
-                         f"(known: {', '.join(COMPONENT_KINDS)})")
+        raise ValueError(
+            f"unknown component kind {kind!r} (known: {', '.join(COMPONENT_KINDS)})"
+        )
     cls = COMPONENT_KINDS[kind]
-    allowed = {f.name for f in fields(cls)}          # ClassVar 'kind' is not a field
+    allowed = {f.name for f in fields(cls)}  # ClassVar 'kind' is not a field
     kwargs = {k: v for k, v in d.items() if k in allowed}
     missing = {"name", "dx_deg", "dy_deg", "flux_jy"} - set(kwargs)
     if missing:
