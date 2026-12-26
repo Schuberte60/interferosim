@@ -2,6 +2,7 @@
 .. Version 1.0.1 (2026-11-09): pip installation and uv development environment added
 .. Version 1.0.2 (2026-11-23): coverage (pytest-cov), doctests and Hypothesis in the group "test"
 .. Version 1.0.3 (2026-11-25): notebook runs with nbval
+.. Version 1.0.9 (2026-12-26): section "Pre-PR checks and continuous integration"
 .. 2026-11-09: activation command per Windows shell (PowerShell Activate.ps1, cmd activate.bat)
 
 Installation
@@ -93,3 +94,30 @@ or directly:
 
 The Doxygen API documentation (``build_api_docs.bat``) and the LaTeX
 documentation (``cd docs && latexmk``) remain available.
+
+Pre-PR checks and continuous integration
+----------------------------------------
+
+Every change goes through a pull request to ``main``. Before opening or
+updating a pull request, run the pre-PR checks from the root of the
+repository:
+
+.. code-block:: text
+
+   ./scripts/pre_pr_check.sh          # Linux, macOS, Git Bash
+   .\scripts\pre_pr_check.ps1         # Windows PowerShell
+
+The script formats the code (``ruff format``), runs the linter with
+automatic fixes (``ruff check --fix``), type-checks the package
+(``ty check src``), runs the tests with doctests and line coverage
+(``pytest --cov``), runs all notebooks (nbval) and builds this
+documentation with warnings treated as errors. Review and commit any
+changes it makes.
+
+GitHub Actions runs the same checks on every pull request
+(``.github/workflows/ci.yml``): the job *Code quality* (formatting, linting,
+types, notebooks, documentation build) and the *Tests* jobs on Python 3.11,
+3.12 and 3.13 under Linux, macOS and Windows. ``main`` is protected, so a
+pull request can only be merged when the checks pass. Every merge into
+``main`` publishes this documentation on GitHub Pages
+(``.github/workflows/docs.yml``).

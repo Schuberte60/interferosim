@@ -1,0 +1,53 @@
+# .github/workflows/docs.yml -- build the Sphinx documentation and publish it on GitHub Pages
+# Version 1.0.9 (2026-12-26): first version.
+#
+# Every push to main (i.e. every merged pull request) builds docs/sphinx and
+# deploys it to https://schuberte60.github.io/interferosim/. Can also be
+# started by hand (Actions -> Documentation -> Run workflow).
+# One-time setting: Settings -> Pages -> Build and deployment -> Source:
+# "GitHub Actions".
+name: Documentation
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the project
+        run: uv sync --locked --group docs
+      - name: Build the documentation
+        run: uv run --locked sphinx-build -W --keep-going -b html docs/sphinx docs/sphinx/_build/html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/sphinx/_build/html
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
